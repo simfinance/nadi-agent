@@ -26,6 +26,105 @@ const (
 	telemetryTestInstanceID    = "22222222-2222-4222-8222-222222222222"
 )
 
+func TestDeliverTelemetryPurgesPendingBatchWhenActivationGrantChanges(t *testing.T) {
+	var cancel context.CancelFunc
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if cancel != nil {
+			cancel()
+		}
+		writer.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	directory := t.TempDir()
+	sender, err := telemetry.NewSenderWithHTTPClient(
+		server.URL,
+		filepath.Join(directory, "delivery"),
+		server.Client(),
+	)
+	if err != nil {
+		t.Fatalf("create telemetry sender: %v", err)
+	}
+
+	applicationID := telemetryTestApplicationID
+	oldGrantContext, stopOldGrant := context.WithCancel(context.Background())
+	cancel = stopOldGrant
+	_, sendErr := sender.Send(
+		oldGrantContext,
+		"central-agent-1",
+		telemetryTestInstanceID,
+		"test-agent-credential",
+		[]telemetry.InputRecord{{
+			Stream:        "application_metrics",
+			ObservedAt:    time.Now().UTC(),
+			CollectedAt:   time.Now().UTC(),
+			ApplicationID: &applicationID,
+			Data:          json.RawMessage(`{"status":"ok"}`),
+			Source: telemetry.Source{
+				Kind:          "application",
+				ApplicationID: applicationID,
+				GrantID:       "grant-old",
+				EventID:       "event-old-grant",
+			},
+		}},
+	)
+	stopOldGrant()
+	if sendErr == nil {
+		t.Fatal("expected interrupted delivery to retain a pending batch")
+	}
+
+	serverSpool, err := spool.Open(filepath.Join(directory, "server-spool"), spool.DefaultMaxBytes, spool.DefaultMaxRecords)
+	if err != nil {
+		t.Fatalf("open server spool: %v", err)
+	}
+	applicationSpool, err := appspool.Open(filepath.Join(directory, "application-spool"), appspool.DefaultMaxBytes, appspool.DefaultMaxRecords)
+	if err != nil {
+		t.Fatalf("open application spool: %v", err)
+	}
+	agent := &App{
+		logger:           slog.New(slog.NewTextHandler(io.Discard, nil)),
+		telemetrySpool:   serverSpool,
+		applicationSpool: applicationSpool,
+		telemetrySender:  sender,
+		controlHTTP: &control.Client{
+			Token: "test-agent-credential",
+		},
+	}
+	agentState := state.State{
+		CentralAgentID:  "central-agent-1",
+		AgentInstanceID: telemetryTestInstanceID,
+		Applications: []state.EnrolledApplication{
+			{
+				ApplicationID: applicationID,
+			},
+		},
+	}
+	decisions := map[string]activation.GateDecision{
+		applicationID: {
+			Enabled: true,
+			GrantID: "grant-current",
+			Capabilities: []string{
+				appmonitor.CapabilityApplicationMetrics,
+			},
+		},
+	}
+
+	if err := agent.deliverTelemetry(context.Background(), agentState, false, decisions); err != nil {
+		t.Fatalf("deliver telemetry after grant change: %v", err)
+	}
+
+	_, hasPending, err := sender.PendingSources()
+	if err != nil {
+		t.Fatalf("inspect pending telemetry after grant change: %v", err)
+	}
+	if hasPending {
+		t.Fatal("pending telemetry from the previous Activation Grant was not purged")
+	}
+	if _, err := os.Stat(filepath.Join(directory, "delivery", "quarantine.ndjson")); !os.IsNotExist(err) {
+		t.Fatalf("previous-grant telemetry was retained in quarantine: %v", err)
+	}
+}
+
 func TestDeliverTelemetryAcknowledgesServerAndApplicationSpoolsAfterCentralACK(t *testing.T) {
 	requestCount := 0
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
