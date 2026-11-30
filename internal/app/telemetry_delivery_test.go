@@ -48,27 +48,52 @@ func TestDeliverTelemetryAcknowledgesServerAndApplicationSpoolsAfterCentralACK(t
 			writer.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if batch.AgentInstanceID != telemetryTestInstanceID || len(batch.Records) != 1 {
-			t.Errorf("unexpected telemetry batch identity or record count: %#v", batch)
+		if batch.AgentInstanceID != telemetryTestInstanceID || len(batch.Records) == 0 {
+			t.Errorf("unexpected telemetry batch identity or empty records: %#v", batch)
 			writer.WriteHeader(http.StatusBadRequest)
 			return
 		}
 
-		record := batch.Records[0]
 		switch requestCount {
 		case 1:
-			if record.Stream != "server_metrics" || record.ApplicationID != nil {
-				t.Errorf("server telemetry must be server-scoped and omit application_id: %#v", record)
+			if len(batch.Records) != 1 ||
+				batch.Records[0].Stream != "server_metrics" ||
+				batch.Records[0].ApplicationID != nil {
+				t.Errorf("server telemetry must be server-scoped and omit application_id: %#v", batch.Records)
 				writer.WriteHeader(http.StatusBadRequest)
 				return
 			}
 		case 2:
-			if record.Stream != "application_metrics" ||
-				record.ApplicationID == nil ||
-				*record.ApplicationID != telemetryTestApplicationID {
-				t.Errorf("application telemetry has an invalid application scope: %#v", record)
+			expectedStreams := map[string]bool{
+				"application_metrics": false,
+				"queue_metrics":       false,
+				"scheduler_metrics":   false,
+			}
+			if len(batch.Records) != len(expectedStreams) {
+				t.Errorf("expected application, queue, and scheduler streams: %#v", batch.Records)
 				writer.WriteHeader(http.StatusBadRequest)
 				return
+			}
+			for _, record := range batch.Records {
+				if record.ApplicationID == nil ||
+					*record.ApplicationID != telemetryTestApplicationID {
+					t.Errorf("application telemetry has an invalid application scope: %#v", record)
+					writer.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				if _, found := expectedStreams[record.Stream]; !found {
+					t.Errorf("unexpected application telemetry stream %q", record.Stream)
+					writer.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				expectedStreams[record.Stream] = true
+			}
+			for stream, found := range expectedStreams {
+				if !found {
+					t.Errorf("application telemetry stream %q was not delivered", stream)
+					writer.WriteHeader(http.StatusBadRequest)
+					return
+				}
 			}
 		default:
 			t.Errorf("unexpected additional telemetry request: %d", requestCount)
@@ -233,6 +258,14 @@ func newTelemetryDeliveryTestAgent(
 			Status: appmonitor.StatusAvailable,
 			Data:   json.RawMessage(`{"status":"ok"}`),
 		},
+		Queue: appmonitor.EndpointResult{
+			Status: appmonitor.StatusAvailable,
+			Data:   json.RawMessage(`{"status":"ok","pending_jobs":2}`),
+		},
+		Scheduler: appmonitor.EndpointResult{
+			Status: appmonitor.StatusAvailable,
+			Data:   json.RawMessage(`{"status":"ok","scheduled_events_total":3}`),
+		},
 	}); err != nil {
 		t.Fatalf("append application source record: %v", err)
 	}
@@ -262,6 +295,8 @@ func newTelemetryDeliveryTestAgent(
 			Capabilities: []string{
 				"server_metrics",
 				appmonitor.CapabilityApplicationMetrics,
+				appmonitor.CapabilityQueueMonitoring,
+				appmonitor.CapabilitySchedulerMonitoring,
 			},
 		},
 	}
