@@ -291,10 +291,26 @@ jobs:
                       sha256sum nadi-agent-linux-amd64 nadi-agent-linux-arm64 nadi-provision-helper_*.deb > SHA256SUMS
                   )
 
+                  archive_name="nadi-agent-${agent_version}-unsigned.tar.gz"
+                  tar -czf "$archive_name" -C dist .
+                  archive_listing="$(tar -tvzf "$archive_name")"
+
+                  for binary_name in nadi-agent-linux-amd64 nadi-agent-linux-arm64; do
+                      if ! printf '%s\\n' "$archive_listing" | grep -Eq "^-rwxr-xr-x .* \\./$binary_name$"; then
+                          printf 'Release archive does not preserve executable mode for %s.\\n' "$binary_name" >&2
+                          exit 1
+                      fi
+                  done
+
+                  sha256sum "$archive_name" > "$archive_name.sha256"
+
             - name: Upload unsigned release-candidate artifacts
               uses: actions/upload-artifact@v4
               with:
                   name: nadi-agent-0.7.6-rc.1-unsigned-${{ github.event.pull_request.head.sha }}
-                  path: dist/
+                  path: |
+                      dist/
+                      nadi-agent-0.7.6-rc.1-unsigned.tar.gz
+                      nadi-agent-0.7.6-rc.1-unsigned.tar.gz.sha256
                   if-no-files-found: error
                   retention-days: 7
