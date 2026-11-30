@@ -351,7 +351,7 @@ func newTelemetryDeliveryTestAgent(
 	}); err != nil {
 		t.Fatalf("append server source record: %v", err)
 	}
-	if _, err := applicationSpool.Append("server-1", "central-agent-1", telemetryTestApplicationID, appmonitor.Snapshot{
+	if _, err := applicationSpool.AppendForGrant("server-1", "central-agent-1", telemetryTestApplicationID, "grant-current", appmonitor.Snapshot{
 		Timestamp: now,
 		Health: appmonitor.EndpointResult{
 			Status: appmonitor.StatusAvailable,
@@ -391,6 +391,7 @@ func newTelemetryDeliveryTestAgent(
 	decisions := map[string]activation.GateDecision{
 		telemetryTestApplicationID: {
 			Enabled: true,
+			GrantID: "grant-current",
 			Capabilities: []string{
 				"server_metrics",
 				appmonitor.CapabilityApplicationMetrics,
