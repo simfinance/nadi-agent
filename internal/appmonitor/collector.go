@@ -111,13 +111,6 @@ func (c *Collector) Collect(
 		Queue:     notEnabled(now),
 		Scheduler: notEnabled(now),
 	}
-	if hasCapability(capabilities, CapabilityQueueMonitoring) {
-		snapshot.Queue = unsupported(now, "bridge_queue_endpoint_returns_501")
-	}
-	if hasCapability(capabilities, CapabilitySchedulerMonitoring) {
-		snapshot.Scheduler = unsupported(now, "bridge_scheduler_endpoint_returns_501")
-	}
-
 	if !hasCapability(capabilities, CapabilityApplicationMetrics) &&
 		!hasCapability(capabilities, CapabilityApplicationLogs) &&
 		!hasCapability(capabilities, CapabilityDatabaseMonitoring) &&
@@ -136,6 +129,12 @@ func (c *Collector) Collect(
 		if hasCapability(capabilities, CapabilityDatabaseMonitoring) {
 			snapshot.Database = failure
 		}
+		if hasCapability(capabilities, CapabilityQueueMonitoring) {
+			snapshot.Queue = failure
+		}
+		if hasCapability(capabilities, CapabilitySchedulerMonitoring) {
+			snapshot.Scheduler = failure
+		}
 		if hasCapability(capabilities, CapabilityApplicationLogs) {
 			snapshot.Logs = failure
 		}
@@ -152,6 +151,12 @@ func (c *Collector) Collect(
 		if hasCapability(capabilities, CapabilityDatabaseMonitoring) {
 			snapshot.Database = failure
 		}
+		if hasCapability(capabilities, CapabilityQueueMonitoring) {
+			snapshot.Queue = failure
+		}
+		if hasCapability(capabilities, CapabilitySchedulerMonitoring) {
+			snapshot.Scheduler = failure
+		}
 		if hasCapability(capabilities, CapabilityApplicationLogs) {
 			snapshot.Logs = failure
 		}
@@ -161,13 +166,19 @@ func (c *Collector) Collect(
 	if hasCapability(capabilities, CapabilityApplicationMetrics) {
 		snapshot.Health = c.get(ctx, baseURL, credential, "health", now)
 		snapshot.Info = c.get(ctx, baseURL, credential, "info", now)
-		snapshot.Metrics = unsupported(now, "bridge_metrics_endpoint_returns_501")
+		snapshot.Metrics = c.get(ctx, baseURL, credential, "metrics", now)
 	}
 	if hasCapability(capabilities, CapabilityDatabaseMonitoring) {
 		snapshot.Database = c.get(ctx, baseURL, credential, "database", now)
 	}
 	if hasCapability(capabilities, CapabilityApplicationLogs) {
 		snapshot.Logs = c.get(ctx, baseURL, credential, "logs/application", now)
+	}
+	if hasCapability(capabilities, CapabilityQueueMonitoring) {
+		snapshot.Queue = c.get(ctx, baseURL, credential, "queue", now)
+	}
+	if hasCapability(capabilities, CapabilitySchedulerMonitoring) {
+		snapshot.Scheduler = c.get(ctx, baseURL, credential, "scheduler", now)
 	}
 	return snapshot
 }
@@ -288,8 +299,9 @@ func endpointURL(baseURL string, endpoint string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if endpoint == "" || endpoint == "." || endpoint == ".." ||
-		(strings.Contains(endpoint, "/") && endpoint != "logs/application") {
+	switch endpoint {
+	case "health", "info", "metrics", "database", "queue", "scheduler", "logs/application":
+	default:
 		return "", errors.New("invalid Bridge endpoint")
 	}
 	basePath := strings.TrimRight(parsed.Path, "/")
