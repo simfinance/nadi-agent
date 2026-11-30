@@ -395,11 +395,11 @@ func (s *Sender) DiscardPending() error {
 		entry := QuarantineEntry{
 			QuarantinedAt: time.Now().UTC(),
 			StatusCode:    0,
-			Reason:        "local policy rejected the pending telemetry batch",
+			Reason:        "local Activation Gate closed; pending telemetry retained in quarantine",
 			Pending:       batch,
 		}
 		if err := s.appendQuarantine(entry); err != nil {
-			return fmt.Errorf("quarantine rejected telemetry batch: %w", err)
+			return fmt.Errorf("quarantine pending telemetry while Activation Gate is closed: %w", err)
 		}
 	}
 
@@ -920,7 +920,7 @@ func (s *Sender) savePending(pending pendingBatch) error {
 func (s *Sender) removePending() error {
 	path := filepath.Join(s.dir, "pending-batch.json")
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("remove acknowledged telemetry batch: %w", err)
+		return fmt.Errorf("remove pending telemetry batch: %w", err)
 	}
 	return syncDirectory(s.dir)
 }
