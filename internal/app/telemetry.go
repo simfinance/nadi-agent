@@ -33,15 +33,17 @@ func (a *App) deliverTelemetry(
 			if source.Kind == "server" &&
 				(source.Stream == "nginx_error_logs" && !a.config.SystemLogTelemetryEnabled ||
 					!serverStreamAllowed(decisions, source.Stream)) {
-				if err := a.telemetrySender.DiscardPending(); err != nil {
+				if err := a.telemetrySender.PurgePending(); err != nil {
 					return fmt.Errorf("quarantine pending server telemetry after capability gate closed: %w", err)
 				}
 				return nil
 			}
 			if source.Kind == "application" &&
-				((source.Stream == "application_logs" && !a.config.LogTelemetryEnabled) ||
+				(source.GrantID == "" ||
+					source.GrantID != decisions[source.ApplicationID].GrantID ||
+					(source.Stream == "application_logs" && !a.config.LogTelemetryEnabled) ||
 					!applicationStreamAllowed(decisions, source.ApplicationID, source.Stream)) {
-				if err := a.telemetrySender.DiscardPending(); err != nil {
+				if err := a.telemetrySender.PurgePending(); err != nil {
 					return fmt.Errorf("quarantine pending application telemetry after capability gate closed: %w", err)
 				}
 				return nil
@@ -157,6 +159,7 @@ func (a *App) deliverTelemetry(
 			source := telemetry.Source{
 				Kind:          "application",
 				ApplicationID: record.ApplicationID,
+				GrantID:       record.GrantID,
 				EventID:       record.EventID,
 			}
 			applicationID := record.ApplicationID
@@ -419,6 +422,7 @@ func buildApplicationLogInputs(record appspool.Record) ([]telemetry.InputRecord,
 			Source: telemetry.Source{
 				Kind:          "application",
 				ApplicationID: record.ApplicationID,
+				GrantID:       record.GrantID,
 				EventID:       record.EventID,
 			},
 		})
