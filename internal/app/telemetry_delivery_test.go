@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -25,6 +26,105 @@ const (
 	telemetryTestApplicationID = "11111111-1111-4111-8111-111111111111"
 	telemetryTestInstanceID    = "22222222-2222-4222-8222-222222222222"
 )
+
+func TestDeliverTelemetryPurgesPendingBatchWhenActivationGrantChanges(t *testing.T) {
+	var cancel context.CancelFunc
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if cancel != nil {
+			cancel()
+		}
+		writer.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	directory := t.TempDir()
+	sender, err := telemetry.NewSenderWithHTTPClient(
+		server.URL,
+		filepath.Join(directory, "delivery"),
+		server.Client(),
+	)
+	if err != nil {
+		t.Fatalf("create telemetry sender: %v", err)
+	}
+
+	applicationID := telemetryTestApplicationID
+	oldGrantContext, stopOldGrant := context.WithCancel(context.Background())
+	cancel = stopOldGrant
+	_, sendErr := sender.Send(
+		oldGrantContext,
+		"central-agent-1",
+		telemetryTestInstanceID,
+		"test-agent-credential",
+		[]telemetry.InputRecord{{
+			Stream:        "application_metrics",
+			ObservedAt:    time.Now().UTC(),
+			CollectedAt:   time.Now().UTC(),
+			ApplicationID: &applicationID,
+			Data:          json.RawMessage(`{"status":"ok"}`),
+			Source: telemetry.Source{
+				Kind:          "application",
+				ApplicationID: applicationID,
+				GrantID:       "grant-old",
+				EventID:       "event-old-grant",
+			},
+		}},
+	)
+	stopOldGrant()
+	if sendErr == nil {
+		t.Fatal("expected interrupted delivery to retain a pending batch")
+	}
+
+	serverSpool, err := spool.Open(filepath.Join(directory, "server-spool"), spool.DefaultMaxBytes, spool.DefaultMaxRecords)
+	if err != nil {
+		t.Fatalf("open server spool: %v", err)
+	}
+	applicationSpool, err := appspool.Open(filepath.Join(directory, "application-spool"), appspool.DefaultMaxBytes, appspool.DefaultMaxRecords)
+	if err != nil {
+		t.Fatalf("open application spool: %v", err)
+	}
+	agent := &App{
+		logger:           slog.New(slog.NewTextHandler(io.Discard, nil)),
+		telemetrySpool:   serverSpool,
+		applicationSpool: applicationSpool,
+		telemetrySender:  sender,
+		controlHTTP: &control.Client{
+			Token: "test-agent-credential",
+		},
+	}
+	agentState := state.State{
+		CentralAgentID:  "central-agent-1",
+		AgentInstanceID: telemetryTestInstanceID,
+		Applications: []state.EnrolledApplication{
+			{
+				ApplicationID: applicationID,
+			},
+		},
+	}
+	decisions := map[string]activation.GateDecision{
+		applicationID: {
+			Enabled: true,
+			GrantID: "grant-current",
+			Capabilities: []string{
+				appmonitor.CapabilityApplicationMetrics,
+			},
+		},
+	}
+
+	if err := agent.deliverTelemetry(context.Background(), agentState, false, decisions); err != nil {
+		t.Fatalf("deliver telemetry after grant change: %v", err)
+	}
+
+	_, hasPending, err := sender.PendingSources()
+	if err != nil {
+		t.Fatalf("inspect pending telemetry after grant change: %v", err)
+	}
+	if hasPending {
+		t.Fatal("pending telemetry from the previous Activation Grant was not purged")
+	}
+	if _, err := os.Stat(filepath.Join(directory, "delivery", "quarantine.ndjson")); !os.IsNotExist(err) {
+		t.Fatalf("previous-grant telemetry was retained in quarantine: %v", err)
+	}
+}
 
 func TestDeliverTelemetryAcknowledgesServerAndApplicationSpoolsAfterCentralACK(t *testing.T) {
 	requestCount := 0
@@ -48,27 +148,52 @@ func TestDeliverTelemetryAcknowledgesServerAndApplicationSpoolsAfterCentralACK(t
 			writer.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if batch.AgentInstanceID != telemetryTestInstanceID || len(batch.Records) != 1 {
-			t.Errorf("unexpected telemetry batch identity or record count: %#v", batch)
+		if batch.AgentInstanceID != telemetryTestInstanceID || len(batch.Records) == 0 {
+			t.Errorf("unexpected telemetry batch identity or empty records: %#v", batch)
 			writer.WriteHeader(http.StatusBadRequest)
 			return
 		}
 
-		record := batch.Records[0]
 		switch requestCount {
 		case 1:
-			if record.Stream != "server_metrics" || record.ApplicationID != nil {
-				t.Errorf("server telemetry must be server-scoped and omit application_id: %#v", record)
+			if len(batch.Records) != 1 ||
+				batch.Records[0].Stream != "server_metrics" ||
+				batch.Records[0].ApplicationID != nil {
+				t.Errorf("server telemetry must be server-scoped and omit application_id: %#v", batch.Records)
 				writer.WriteHeader(http.StatusBadRequest)
 				return
 			}
 		case 2:
-			if record.Stream != "application_metrics" ||
-				record.ApplicationID == nil ||
-				*record.ApplicationID != telemetryTestApplicationID {
-				t.Errorf("application telemetry has an invalid application scope: %#v", record)
+			expectedStreams := map[string]bool{
+				"application_metrics": false,
+				"queue_metrics":       false,
+				"scheduler_metrics":   false,
+			}
+			if len(batch.Records) != len(expectedStreams) {
+				t.Errorf("expected application, queue, and scheduler streams: %#v", batch.Records)
 				writer.WriteHeader(http.StatusBadRequest)
 				return
+			}
+			for _, record := range batch.Records {
+				if record.ApplicationID == nil ||
+					*record.ApplicationID != telemetryTestApplicationID {
+					t.Errorf("application telemetry has an invalid application scope: %#v", record)
+					writer.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				if _, found := expectedStreams[record.Stream]; !found {
+					t.Errorf("unexpected application telemetry stream %q", record.Stream)
+					writer.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				expectedStreams[record.Stream] = true
+			}
+			for stream, found := range expectedStreams {
+				if !found {
+					t.Errorf("application telemetry stream %q was not delivered", stream)
+					writer.WriteHeader(http.StatusBadRequest)
+					return
+				}
 			}
 		default:
 			t.Errorf("unexpected additional telemetry request: %d", requestCount)
@@ -227,11 +352,19 @@ func newTelemetryDeliveryTestAgent(
 	}); err != nil {
 		t.Fatalf("append server source record: %v", err)
 	}
-	if _, err := applicationSpool.Append("server-1", "central-agent-1", telemetryTestApplicationID, appmonitor.Snapshot{
+	if _, err := applicationSpool.AppendForGrant("server-1", "central-agent-1", telemetryTestApplicationID, "grant-current", appmonitor.Snapshot{
 		Timestamp: now,
 		Health: appmonitor.EndpointResult{
 			Status: appmonitor.StatusAvailable,
 			Data:   json.RawMessage(`{"status":"ok"}`),
+		},
+		Queue: appmonitor.EndpointResult{
+			Status: appmonitor.StatusAvailable,
+			Data:   json.RawMessage(`{"status":"ok","pending_jobs":2}`),
+		},
+		Scheduler: appmonitor.EndpointResult{
+			Status: appmonitor.StatusAvailable,
+			Data:   json.RawMessage(`{"status":"ok","scheduled_events_total":3}`),
 		},
 	}); err != nil {
 		t.Fatalf("append application source record: %v", err)
@@ -259,9 +392,12 @@ func newTelemetryDeliveryTestAgent(
 	decisions := map[string]activation.GateDecision{
 		telemetryTestApplicationID: {
 			Enabled: true,
+			GrantID: "grant-current",
 			Capabilities: []string{
 				"server_metrics",
 				appmonitor.CapabilityApplicationMetrics,
+				appmonitor.CapabilityQueueMonitoring,
+				appmonitor.CapabilitySchedulerMonitoring,
 			},
 		},
 	}

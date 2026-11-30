@@ -67,6 +67,7 @@ type InputRecord struct {
 type Source struct {
 	Kind             string `json:"kind"`
 	ApplicationID    string `json:"application_id,omitempty"`
+	GrantID          string `json:"grant_id,omitempty"`
 	EventID          string `json:"event_id"`
 	Stream           string `json:"stream"`
 	Quarantined      bool   `json:"quarantined,omitempty"`
@@ -405,6 +406,24 @@ func (s *Sender) DiscardPending() error {
 	return s.removePending()
 }
 
+func (s *Sender) PurgePending() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	pending, err := s.loadPending()
+	if err != nil {
+		return err
+	}
+	if pending == nil {
+		return nil
+	}
+
+	if err := s.removePending(); err != nil {
+		return fmt.Errorf("purge pending telemetry after Activation Grant scope changed: %w", err)
+	}
+	return nil
+}
+
 func (s *Sender) buildPending(instanceID string, inputs []InputRecord) (*pendingBatch, error) {
 	if len(inputs) == 0 {
 		return nil, nil
@@ -561,7 +580,7 @@ func (s *Sender) buildPending(instanceID string, inputs []InputRecord) (*pending
 }
 
 func inputSourceKey(source Source) string {
-	return source.Kind + "|" + source.ApplicationID + "|" + source.EventID
+	return source.Kind + "|" + source.ApplicationID + "|" + source.GrantID + "|" + source.EventID
 }
 
 func (s *Sender) splitPending(pending pendingBatch) error {
@@ -901,7 +920,7 @@ func (s *Sender) savePending(pending pendingBatch) error {
 func (s *Sender) removePending() error {
 	path := filepath.Join(s.dir, "pending-batch.json")
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("remove acknowledged telemetry batch: %w", err)
+		return fmt.Errorf("remove pending telemetry batch: %w", err)
 	}
 	return syncDirectory(s.dir)
 }

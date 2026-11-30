@@ -31,6 +31,7 @@ type Record struct {
 	ServerID      string              `json:"server_id"`
 	AgentID       string              `json:"agent_id"`
 	ApplicationID string              `json:"application_id"`
+	GrantID       string              `json:"grant_id,omitempty"`
 	Timestamp     time.Time           `json:"timestamp"`
 	Payload       appmonitor.Snapshot `json:"payload"`
 }
@@ -56,6 +57,18 @@ func Open(directory string, maxBytes int64, maxRecords int) (*Store, error) {
 }
 
 func (s *Store) Append(serverID string, agentID string, applicationID string, snapshot appmonitor.Snapshot) (Record, error) {
+	return s.append(serverID, agentID, applicationID, "", snapshot)
+}
+
+func (s *Store) AppendForGrant(serverID string, agentID string, applicationID string, grantID string, snapshot appmonitor.Snapshot) (Record, error) {
+	if strings.TrimSpace(grantID) == "" {
+		return Record{}, errors.New("grant_id is required for application telemetry")
+	}
+
+	return s.append(serverID, agentID, applicationID, grantID, snapshot)
+}
+
+func (s *Store) append(serverID string, agentID string, applicationID string, grantID string, snapshot appmonitor.Snapshot) (Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -72,6 +85,7 @@ func (s *Store) Append(serverID string, agentID string, applicationID string, sn
 		ServerID:      serverID,
 		AgentID:       agentID,
 		ApplicationID: applicationID,
+		GrantID:       grantID,
 		Timestamp:     snapshot.Timestamp.UTC(),
 		Payload:       snapshot,
 	}
@@ -244,10 +258,84 @@ func (s *Store) Clear(applicationID string) error {
 	if strings.TrimSpace(applicationID) == "" {
 		return errors.New("application_id is required")
 	}
-	if err := os.Remove(s.path(applicationID)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(s.path(applicationID)); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 		return fmt.Errorf("clear application telemetry spool: %w", err)
 	}
+
+	directory, err := os.Open(s.directory)
+	if err != nil {
+		return fmt.Errorf("open application spool directory after clear: %w", err)
+	}
+	defer directory.Close()
+	if err := directory.Sync(); err != nil {
+		return fmt.Errorf("sync application spool directory after clear: %w", err)
+	}
 	return nil
+}
+
+func (s *Store) ClearUnlessGrant(applicationID string, grantID string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if strings.TrimSpace(applicationID) == "" || strings.TrimSpace(grantID) == "" {
+		return false, errors.New("application_id and grant_id are required")
+	}
+
+	path := s.path(applicationID)
+	file, err := os.Open(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, fmt.Errorf("open application spool for grant validation: %w", err)
+	}
+
+	mismatch := false
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 4096), MaxRecordBytes)
+	for scanner.Scan() {
+		var record Record
+		if err := json.Unmarshal(scanner.Bytes(), &record); err != nil {
+			_ = file.Close()
+			return false, fmt.Errorf("decode application spool during grant validation: %w", err)
+		}
+		if record.ApplicationID != applicationID {
+			_ = file.Close()
+			return false, errors.New("application spool identity mismatch during grant validation")
+		}
+		if record.GrantID != grantID {
+			mismatch = true
+			break
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		_ = file.Close()
+		return false, fmt.Errorf("scan application spool during grant validation: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		return false, fmt.Errorf("close application spool after grant validation: %w", err)
+	}
+
+	if !mismatch {
+		return false, nil
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, fmt.Errorf("clear application telemetry from a previous Activation Grant: %w", err)
+	}
+
+	directory, err := os.Open(s.directory)
+	if err != nil {
+		return false, fmt.Errorf("open application spool directory after grant reset: %w", err)
+	}
+	defer directory.Close()
+	if err := directory.Sync(); err != nil {
+		return false, fmt.Errorf("sync application spool directory after grant reset: %w", err)
+	}
+
+	return true, nil
 }
 
 func (s *Store) path(applicationID string) string {

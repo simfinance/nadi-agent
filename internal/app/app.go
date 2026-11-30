@@ -350,8 +350,16 @@ collectionLoop:
 	for _, application := range agentState.Applications {
 		decision, found := decisions[application.ApplicationID]
 		if !found || !decision.Enabled {
+			if err := a.applicationSpool.Clear(application.ApplicationID); err != nil {
+				a.logger.Error(
+					"Application telemetry spool could not be cleared after the Activation Gate closed",
+					"application_id", application.ApplicationID,
+					"error", err,
+				)
+				continue
+			}
 			a.logger.Debug(
-				"Application collection remains stopped while Activation Gate is closed; durable spool is retained",
+				"Application collection and its local telemetry spool are stopped while the Activation Gate is closed",
 				"application_id", application.ApplicationID,
 			)
 			continue
@@ -363,16 +371,43 @@ collectionLoop:
 		}
 
 		if !hasApplicationMonitoringCapability(capabilities) {
+			if err := a.applicationSpool.Clear(application.ApplicationID); err != nil {
+				a.logger.Error(
+					"Application telemetry spool could not be cleared because no monitoring capability is granted",
+					"application_id", application.ApplicationID,
+					"error", err,
+				)
+				continue
+			}
 			a.logger.Debug(
-				"Application collection skipped because no supported monitoring capability is granted; durable spool is retained",
+				"Application collection and its local telemetry spool are stopped because no monitoring capability is granted",
 				"application_id", application.ApplicationID,
 			)
 			continue
 		}
 
+		cleared, err := a.applicationSpool.ClearUnlessGrant(application.ApplicationID, decision.GrantID)
+		if err != nil {
+			a.logger.Error(
+				"Application telemetry spool grant validation failed; collection remains stopped",
+				"application_id", application.ApplicationID,
+				"error", err,
+			)
+			continue
+		}
+		if cleared {
+			a.logger.Info(
+				"Application telemetry from a previous Activation Grant was discarded",
+				"application_id", application.ApplicationID,
+				"grant_id", decision.GrantID,
+			)
+		}
+
 		if !hasCapability(capabilities, appmonitor.CapabilityApplicationMetrics) &&
 			!hasCapability(capabilities, appmonitor.CapabilityApplicationLogs) &&
-			!hasCapability(capabilities, appmonitor.CapabilityDatabaseMonitoring) {
+			!hasCapability(capabilities, appmonitor.CapabilityDatabaseMonitoring) &&
+			!hasCapability(capabilities, appmonitor.CapabilityQueueMonitoring) &&
+			!hasCapability(capabilities, appmonitor.CapabilitySchedulerMonitoring) {
 			a.logger.Info(
 				"Application collection skipped because the granted Bridge telemetry capabilities are unsupported",
 				"application_id", application.ApplicationID,
@@ -447,10 +482,11 @@ collectionLoop:
 					}
 				}
 			}
-			record, err := a.applicationSpool.Append(
+			record, err := a.applicationSpool.AppendForGrant(
 				agentState.CentralServerID,
 				agentState.CentralAgentID,
 				application.ApplicationID,
+				decision.GrantID,
 				snapshot,
 			)
 			if err != nil {
