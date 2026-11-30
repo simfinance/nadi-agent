@@ -258,8 +258,20 @@ func (s *Store) Clear(applicationID string) error {
 	if strings.TrimSpace(applicationID) == "" {
 		return errors.New("application_id is required")
 	}
-	if err := os.Remove(s.path(applicationID)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(s.path(applicationID)); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 		return fmt.Errorf("clear application telemetry spool: %w", err)
+	}
+
+	directory, err := os.Open(s.directory)
+	if err != nil {
+		return fmt.Errorf("open application spool directory after clear: %w", err)
+	}
+	defer directory.Close()
+	if err := directory.Sync(); err != nil {
+		return fmt.Errorf("sync application spool directory after clear: %w", err)
 	}
 	return nil
 }
