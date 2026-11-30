@@ -155,6 +155,13 @@ func (a *App) deliverTelemetry(
 			return fmt.Errorf("read application telemetry spool for %s: %w", application.ApplicationID, err)
 		}
 		for _, record := range applicationRecords {
+			if record.GrantID == "" || record.GrantID != decision.GrantID {
+				if err := a.applicationSpool.Clear(application.ApplicationID); err != nil {
+					return fmt.Errorf("purge application telemetry after Activation Grant mismatch for %s: %w", application.ApplicationID, err)
+				}
+				return fmt.Errorf("application telemetry for %s belongs to a different Activation Grant and was discarded", application.ApplicationID)
+			}
+
 			inputCountBefore := len(inputs)
 			source := telemetry.Source{
 				Kind:          "application",
