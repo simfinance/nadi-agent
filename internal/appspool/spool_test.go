@@ -90,6 +90,71 @@ func TestApplicationSpoolAcknowledgesOnlyMatchingApplicationEvents(t *testing.T)
 	}
 }
 
+func TestApplicationSpoolDiscardsRecordsFromPreviousActivationGrant(t *testing.T) {
+	store, err := Open(t.TempDir(), DefaultMaxBytes, DefaultMaxRecords)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	snapshot := appmonitor.Snapshot{Timestamp: time.Now().UTC()}
+	if _, err := store.AppendForGrant("server-1", "agent-1", "app-1", "grant-old", snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	cleared, err := store.ClearUnlessGrant("app-1", "grant-current")
+	if err != nil {
+		t.Fatalf("clear records from previous grant: %v", err)
+	}
+	if !cleared {
+		t.Fatal("records from a previous Activation Grant were not discarded")
+	}
+
+	records, err := store.ReadBatch("app-1", 10)
+	if err != nil {
+		t.Fatalf("read cleared application spool: %v", err)
+	}
+	if len(records) != 0 {
+		t.Fatalf("previous-grant telemetry remained in the spool: %#v", records)
+	}
+
+	if _, err := store.AppendForGrant("server-1", "agent-1", "app-1", "grant-current", snapshot); err != nil {
+		t.Fatal(err)
+	}
+	cleared, err = store.ClearUnlessGrant("app-1", "grant-current")
+	if err != nil {
+		t.Fatalf("validate current grant records: %v", err)
+	}
+	if cleared {
+		t.Fatal("records belonging to the current Activation Grant were discarded")
+	}
+
+	records, err = store.ReadBatch("app-1", 10)
+	if err != nil {
+		t.Fatalf("read current-grant application spool: %v", err)
+	}
+	if len(records) != 1 || records[0].GrantID != "grant-current" {
+		t.Fatalf("current-grant telemetry was not retained: %#v", records)
+	}
+}
+
+func TestAppendForGrantRequiresGrantID(t *testing.T) {
+	store, err := Open(t.TempDir(), DefaultMaxBytes, DefaultMaxRecords)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = store.AppendForGrant(
+		"server-1",
+		"agent-1",
+		"app-1",
+		" ",
+		appmonitor.Snapshot{Timestamp: time.Now().UTC()},
+	)
+	if err == nil {
+		t.Fatal("application telemetry must not be spooled without a grant ID")
+	}
+}
+
 func TestConcurrentAppendCannotExceedApplicationCapacity(t *testing.T) {
 	store, err := Open(t.TempDir(), 1024*1024, 1)
 	if err != nil {
