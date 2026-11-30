@@ -67,6 +67,7 @@ type InputRecord struct {
 type Source struct {
 	Kind             string `json:"kind"`
 	ApplicationID    string `json:"application_id,omitempty"`
+	GrantID          string `json:"grant_id,omitempty"`
 	EventID          string `json:"event_id"`
 	Stream           string `json:"stream"`
 	Quarantined      bool   `json:"quarantined,omitempty"`
@@ -394,15 +395,33 @@ func (s *Sender) DiscardPending() error {
 		entry := QuarantineEntry{
 			QuarantinedAt: time.Now().UTC(),
 			StatusCode:    0,
-			Reason:        "local Activation Gate closed; pending telemetry retained in quarantine",
+			Reason:        "local policy rejected the pending telemetry batch",
 			Pending:       batch,
 		}
 		if err := s.appendQuarantine(entry); err != nil {
-			return fmt.Errorf("quarantine pending telemetry while Activation Gate is closed: %w", err)
+			return fmt.Errorf("quarantine rejected telemetry batch: %w", err)
 		}
 	}
 
 	return s.removePending()
+}
+
+func (s *Sender) PurgePending() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	pending, err := s.loadPending()
+	if err != nil {
+		return err
+	}
+	if pending == nil {
+		return nil
+	}
+
+	if err := s.removePending(); err != nil {
+		return fmt.Errorf("purge pending telemetry after Activation Grant scope changed: %w", err)
+	}
+	return nil
 }
 
 func (s *Sender) buildPending(instanceID string, inputs []InputRecord) (*pendingBatch, error) {
@@ -561,7 +580,7 @@ func (s *Sender) buildPending(instanceID string, inputs []InputRecord) (*pending
 }
 
 func inputSourceKey(source Source) string {
-	return source.Kind + "|" + source.ApplicationID + "|" + source.EventID
+	return source.Kind + "|" + source.ApplicationID + "|" + source.GrantID + "|" + source.EventID
 }
 
 func (s *Sender) splitPending(pending pendingBatch) error {
