@@ -34,7 +34,7 @@ func (a *App) deliverTelemetry(
 				(source.Stream == "nginx_error_logs" && !a.config.SystemLogTelemetryEnabled ||
 					!serverStreamAllowed(decisions, source.Stream)) {
 				if err := a.telemetrySender.PurgePending(); err != nil {
-					return fmt.Errorf("quarantine pending server telemetry after capability gate closed: %w", err)
+					return fmt.Errorf("purge pending server telemetry after capability gate closed: %w", err)
 				}
 				return nil
 			}
@@ -44,7 +44,7 @@ func (a *App) deliverTelemetry(
 					(source.Stream == "application_logs" && !a.config.LogTelemetryEnabled) ||
 					!applicationStreamAllowed(decisions, source.ApplicationID, source.Stream)) {
 				if err := a.telemetrySender.PurgePending(); err != nil {
-					return fmt.Errorf("quarantine pending application telemetry after capability gate closed: %w", err)
+					return fmt.Errorf("purge pending application telemetry after activation grant changed or capability gate closed: %w", err)
 				}
 				return nil
 			}
