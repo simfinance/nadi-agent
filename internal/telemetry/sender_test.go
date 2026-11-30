@@ -97,6 +97,43 @@ func TestSendPersistsBatchUntilLocalAcknowledgementCompletes(t *testing.T) {
 	}
 }
 
+func TestPurgePendingRemovesTelemetryWithoutQuarantine(t *testing.T) {
+	directory := t.TempDir()
+	sender, err := NewSender("https://central.example", directory, time.Second)
+	if err != nil {
+		t.Fatalf("create sender: %v", err)
+	}
+
+	applicationID := "11111111-1111-4111-8111-111111111111"
+	pending, err := sender.buildPending("22222222-2222-4222-8222-222222222222", []InputRecord{{
+		Stream:        "application_metrics",
+		ApplicationID: &applicationID,
+		Data:          json.RawMessage(`{"status":"ok"}`),
+		Source: Source{
+			Kind:          "application",
+			ApplicationID: applicationID,
+			GrantID:       "grant-old",
+			EventID:       "event-old-grant",
+		},
+	}})
+	if err != nil {
+		t.Fatalf("build pending batch: %v", err)
+	}
+	if err := sender.savePending(*pending); err != nil {
+		t.Fatalf("save pending batch: %v", err)
+	}
+
+	if err := sender.PurgePending(); err != nil {
+		t.Fatalf("purge pending batch: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(directory, "pending-batch.json")); !os.IsNotExist(err) {
+		t.Fatalf("pending telemetry remains after purge: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(directory, "quarantine.ndjson")); !os.IsNotExist(err) {
+		t.Fatalf("grant-invalid telemetry was retained in quarantine: %v", err)
+	}
+}
+
 func TestBuildPendingUsesIndependentPersistentSequences(t *testing.T) {
 	sender, err := NewSender("https://central.example", t.TempDir(), time.Second)
 	if err != nil {
