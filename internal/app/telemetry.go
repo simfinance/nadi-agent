@@ -133,6 +133,12 @@ func (a *App) deliverTelemetry(
 		if hasCapability(decision.Capabilities, appmonitor.CapabilityApplicationLogs) {
 			maximumRecordsPerSnapshot += 100
 		}
+		if hasCapability(decision.Capabilities, appmonitor.CapabilityQueueMonitoring) {
+			maximumRecordsPerSnapshot++
+		}
+		if hasCapability(decision.Capabilities, appmonitor.CapabilitySchedulerMonitoring) {
+			maximumRecordsPerSnapshot++
+		}
 		if maximumRecordsPerSnapshot == 0 {
 			continue
 		}
@@ -185,6 +191,32 @@ func (a *App) deliverTelemetry(
 					CollectedAt:   record.Timestamp,
 					ApplicationID: &applicationID,
 					Data:          append(json.RawMessage(nil), record.Payload.Database.Data...),
+					Source:        source,
+				})
+			}
+
+			if hasCapability(decision.Capabilities, appmonitor.CapabilityQueueMonitoring) &&
+				record.Payload.Queue.Status == appmonitor.StatusAvailable &&
+				len(record.Payload.Queue.Data) > 0 {
+				inputs = append(inputs, telemetry.InputRecord{
+					Stream:        "queue_metrics",
+					ObservedAt:    record.Timestamp,
+					CollectedAt:   record.Timestamp,
+					ApplicationID: &applicationID,
+					Data:          append(json.RawMessage(nil), record.Payload.Queue.Data...),
+					Source:        source,
+				})
+			}
+
+			if hasCapability(decision.Capabilities, appmonitor.CapabilitySchedulerMonitoring) &&
+				record.Payload.Scheduler.Status == appmonitor.StatusAvailable &&
+				len(record.Payload.Scheduler.Data) > 0 {
+				inputs = append(inputs, telemetry.InputRecord{
+					Stream:        "scheduler_metrics",
+					ObservedAt:    record.Timestamp,
+					CollectedAt:   record.Timestamp,
+					ApplicationID: &applicationID,
+					Data:          append(json.RawMessage(nil), record.Payload.Scheduler.Data...),
 					Source:        source,
 				})
 			}
