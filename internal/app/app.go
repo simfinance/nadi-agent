@@ -372,7 +372,9 @@ collectionLoop:
 
 		if !hasCapability(capabilities, appmonitor.CapabilityApplicationMetrics) &&
 			!hasCapability(capabilities, appmonitor.CapabilityApplicationLogs) &&
-			!hasCapability(capabilities, appmonitor.CapabilityDatabaseMonitoring) {
+			!hasCapability(capabilities, appmonitor.CapabilityDatabaseMonitoring) &&
+			!hasCapability(capabilities, appmonitor.CapabilityQueueMonitoring) &&
+			!hasCapability(capabilities, appmonitor.CapabilitySchedulerMonitoring) {
 			a.logger.Info(
 				"Application collection skipped because the granted Bridge telemetry capabilities are unsupported",
 				"application_id", application.ApplicationID,
