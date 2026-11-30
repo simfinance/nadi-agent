@@ -296,8 +296,8 @@ jobs:
                   archive_listing="$(tar -tvzf "$archive_name")"
 
                   for binary_name in nadi-agent-linux-amd64 nadi-agent-linux-arm64; do
-                      if ! printf '%s\\n' "$archive_listing" | grep -Eq "^-rwxr-xr-x .* \\./$binary_name$"; then
-                          printf 'Release archive does not preserve executable mode for %s.\\n' "$binary_name" >&2
+                      if ! printf '%s\n' "$archive_listing" | grep -Eq "^-rwxr-xr-x .* \./$binary_name$"; then
+                          printf 'Release archive does not preserve executable mode for %s.\n' "$binary_name" >&2
                           exit 1
                       fi
                   done
