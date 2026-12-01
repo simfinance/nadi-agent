@@ -185,7 +185,9 @@ func ensureDirectoryTreeJournaled(
 				return fmt.Errorf("existing directory %s has unsafe ownership or permissions", current)
 			}
 			if int(stat.Uid) != expectedUID || int(stat.Gid) != expectedGID {
-				if isDestination || !matchesJournaledDirectory(store, journal, current) {
+				isRootOwnedAncestor := !isDestination && stat.Uid == 0 && stat.Gid == 0
+				isJournaledAncestor := !isDestination && matchesJournaledDirectory(store, journal, current)
+				if !isRootOwnedAncestor && !isJournaledAncestor {
 					return fmt.Errorf("existing directory %s has unsafe ownership or permissions", current)
 				}
 			}
