@@ -50,6 +50,8 @@ jobs:
               run: |
                   set -euo pipefail
                   sudo env PATH="$PATH" GOCACHE=/tmp/nadi-root-go-cache GOPATH=/tmp/nadi-root-go-path go test ./internal/provision -run TestEnsureDirectoryTreeJournaledAcceptsVerifiedOwnedParent -count=1
+
+            - name: Run race tests
               run: go test -race ./...
 
             - name: Run go vet
