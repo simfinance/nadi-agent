@@ -181,9 +181,13 @@ func ensureDirectoryTreeJournaled(
 				return fmt.Errorf("existing path %s is not a real directory", current)
 			}
 			stat, ok := metadata.Sys().(*syscall.Stat_t)
-			if !ok || int(stat.Uid) != expectedUID || int(stat.Gid) != expectedGID ||
-				metadata.Mode().Perm()&0022 != 0 {
+			if !ok || metadata.Mode().Perm()&0022 != 0 {
 				return fmt.Errorf("existing directory %s has unsafe ownership or permissions", current)
+			}
+			if int(stat.Uid) != expectedUID || int(stat.Gid) != expectedGID {
+				if isDestination || !matchesJournaledDirectory(store, journal, current) {
+					return fmt.Errorf("existing directory %s has unsafe ownership or permissions", current)
+				}
 			}
 			if expectedMode != 0 && metadata.Mode().Perm() != expectedMode {
 				return fmt.Errorf("existing directory %s has a mode different from the required mode; refusing to modify it", current)
@@ -229,6 +233,34 @@ func ensureDirectoryTreeJournaled(
 	}
 
 	return nil
+}
+
+func matchesJournaledDirectory(
+	store *provisionJournalStore,
+	journal *provisionJournal,
+	path string,
+) bool {
+	if store == nil || journal == nil {
+		return false
+	}
+
+	for _, action := range journal.Actions {
+		if action.Kind != "directory" ||
+			action.Target != path ||
+			action.State != "applied" ||
+			action.Fingerprint == nil {
+			continue
+		}
+
+		fingerprint, err := fingerprintProvisionResource("directory", path)
+		if err != nil {
+			return false
+		}
+
+		return fingerprint == *action.Fingerprint
+	}
+
+	return false
 }
 
 func syncProvisionDirectory(path string) error {
