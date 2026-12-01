@@ -1,6 +1,9 @@
 name: Go validation
 
 on:
+    push:
+        branches:
+            - release-candidate/agent-v0.7.6-rc1
     pull_request:
         types:
             - opened
@@ -11,7 +14,7 @@ permissions:
     contents: read
 
 concurrency:
-    group: go-validation-${{ github.event.pull_request.number }}
+    group: go-validation-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: true
 
 jobs:
@@ -23,8 +26,8 @@ jobs:
             - name: Checkout Agent pull request head
               uses: actions/checkout@v4
               with:
-                  repository: ${{ github.event.pull_request.head.repo.full_name }}
-                  ref: ${{ github.event.pull_request.head.sha }}
+                  repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
             - name: Set up Go
               uses: actions/setup-go@v5
@@ -313,7 +316,7 @@ jobs:
             - name: Upload unsigned release-candidate artifacts
               uses: actions/upload-artifact@v4
               with:
-                  name: nadi-agent-0.7.6-rc.1-unsigned-${{ github.event.pull_request.head.sha }}
+                  name: nadi-agent-0.7.6-rc.1-unsigned-${{ github.event.pull_request.head.sha || github.sha }}
                   path: |
                       dist/
                       nadi-agent-0.7.6-rc.1-unsigned.tar.gz
