@@ -1,6 +1,9 @@
 name: Go validation
 
 on:
+    push:
+        branches:
+            - release-candidate/agent-ubuntu-staging
     pull_request:
         types:
             - opened
