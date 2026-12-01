@@ -214,6 +214,62 @@ func TestEnsureDirectoryTreeJournaledTracksAndRollsBackCreatedDirectory(t *testi
 	}
 }
 
+func TestEnsureDirectoryTreeJournaledAcceptsVerifiedOwnedParent(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("requires root to verify a non-root-owned transaction directory")
+	}
+
+	root := t.TempDir()
+	if err := os.Chown(root, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	store, journal, err := newProvisionJournal(filepath.Join(root, "journal.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	parent := filepath.Join(root, "agent-data")
+	if err := ensureDirectoryTreeJournaled(
+		root,
+		parent,
+		0700,
+		12345,
+		12345,
+		store,
+		&journal,
+	); err != nil {
+		t.Fatalf("create transaction-owned parent directory: %v", err)
+	}
+
+	child := filepath.Join(parent, "state")
+	if err := ensureDirectoryTreeJournaled(
+		root,
+		child,
+		0700,
+		12345,
+		12345,
+		store,
+		&journal,
+	); err != nil {
+		t.Fatalf("reuse verified transaction-owned parent directory: %v", err)
+	}
+
+	if !matchesJournaledDirectory(store, &journal, parent) {
+		t.Fatal("parent directory must match its persisted journal fingerprint")
+	}
+
+	if err := os.Chmod(parent, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if matchesJournaledDirectory(store, &journal, parent) {
+		t.Fatal("modified parent directory must no longer match its journal fingerprint")
+	}
+}
+
 func TestEnsureDirectoryTreeJournaledDoesNotChangeExistingMode(t *testing.T) {
 	root := t.TempDir()
 	target := filepath.Join(root, "existing")
