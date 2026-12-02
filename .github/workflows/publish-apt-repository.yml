@@ -80,7 +80,7 @@ jobs:
                   sudo apt-get update
                   sudo apt-get install --yes --no-install-recommends apt-utils gnupg awscli
 
-            - name: Download signed helper packages from the GitHub release
+            - name: Download all signed helper packages for the selected channel
               env:
                   GH_TOKEN: ${{ github.token }}
                   RELEASE_TAG: ${{ inputs.release_tag }}
@@ -89,31 +89,49 @@ jobs:
               run: |
                   set -euo pipefail
 
-                  release_version="${RELEASE_TAG#v}"
-                  package_directory="$RUNNER_TEMP/nadi-helper-packages"
-                  mkdir -p "$package_directory"
-
-                  gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,tagName > "$RUNNER_TEMP/release.json"
-                  if ! jq -e --arg tag "$RELEASE_TAG" '.isDraft == false and .tagName == $tag' "$RUNNER_TEMP/release.json" >/dev/null; then
-                      printf 'Release is missing, draft, or has an unexpected tag.\n' >&2
+                  gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,tagName > "$RUNNER_TEMP/selected-release.json"
+                  if ! jq -e --arg tag "$RELEASE_TAG" '.isDraft == false and .tagName == $tag' "$RUNNER_TEMP/selected-release.json" >/dev/null; then
+                      printf 'Selected release is missing, draft, or has an unexpected tag.\n' >&2
                       exit 1
                   fi
 
-                  if [ "$CHANNEL" = "rc" ] && ! jq -e '.isPrerelease == true' "$RUNNER_TEMP/release.json" >/dev/null; then
+                  if [ "$CHANNEL" = "rc" ] && ! jq -e '.isPrerelease == true' "$RUNNER_TEMP/selected-release.json" >/dev/null; then
                       printf 'RC channel requires a GitHub prerelease.\n' >&2
                       exit 1
                   fi
 
-                  if [ "$CHANNEL" = "stable" ] && jq -e '.isPrerelease == true' "$RUNNER_TEMP/release.json" >/dev/null; then
+                  if [ "$CHANNEL" = "stable" ] && jq -e '.isPrerelease == true' "$RUNNER_TEMP/selected-release.json" >/dev/null; then
                       printf 'Stable channel rejects GitHub prereleases.\n' >&2
                       exit 1
                   fi
 
-                  for architecture in amd64 arm64; do
-                      package_name="nadi-provision-helper_${release_version}_${architecture}.deb"
-                      gh release download "$RELEASE_TAG" --pattern "$package_name" --dir "$package_directory"
-                      gh release download "$RELEASE_TAG" --pattern "$package_name.sig" --dir "$package_directory"
-                  done
+                  gh release list --limit 1000 --json tagName,isPrerelease,isDraft > "$RUNNER_TEMP/releases.json"
+
+                  channel_release_tags="$(jq -r --arg channel "$CHANNEL" '
+                      .[]
+                      | select(.isDraft == false)
+                      | select(if $channel == "rc" then .isPrerelease == true else .isPrerelease == false end)
+                      | .tagName
+                  ' "$RUNNER_TEMP/releases.json")"
+
+                  if ! printf '%s\n' "$channel_release_tags" | grep -Fxq "$RELEASE_TAG"; then
+                      printf 'Selected release is not part of the requested channel.\n' >&2
+                      exit 1
+                  fi
+
+                  package_directory="$RUNNER_TEMP/nadi-helper-packages"
+                  mkdir -p "$package_directory"
+
+                  while IFS= read -r release_tag; do
+                      [ -n "$release_tag" ] || continue
+
+                      release_version="${release_tag#v}"
+                      for architecture in amd64 arm64; do
+                          package_name="nadi-provision-helper_${release_version}_${architecture}.deb"
+                          gh release download "$release_tag" --pattern "$package_name" --dir "$package_directory"
+                          gh release download "$release_tag" --pattern "$package_name.sig" --dir "$package_directory"
+                      done
+                  done <<< "$channel_release_tags"
 
             - name: Import isolated APT archive signing key
               shell: bash
@@ -137,17 +155,13 @@ jobs:
 
             - name: Build and sign APT repository
               env:
-                  RELEASE_TAG: ${{ inputs.release_tag }}
                   CHANNEL: ${{ inputs.channel }}
               shell: bash
               run: |
                   set -euo pipefail
 
-                  release_version="${RELEASE_TAG#v}"
-
                   bash scripts/build-apt-repository.sh \
                       "$RUNNER_TEMP/nadi-helper-packages" \
-                      "$release_version" \
                       "$CHANNEL" \
                       "$RUNNER_TEMP/nadi-apt-repository" \
                       "$NADI_APT_SIGNING_FINGERPRINT"
