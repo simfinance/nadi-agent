@@ -63,7 +63,7 @@ repository_root="$(cd "$script_directory/.." && pwd)"
 if [ -n "${NADI_RELEASE_VERIFIER_BIN:-}" ]; then
     verifier_bin="$NADI_RELEASE_VERIFIER_BIN"
     if [ ! -f "$verifier_bin" ] || [ -L "$verifier_bin" ] || [ ! -x "$verifier_bin" ]; then
-        printf 'Configured release verifier must be an executable regular non-symlink file.\\n' >&2
+        printf 'Configured release verifier must be an executable regular non-symlink file.\n' >&2
         exit 1
     fi
     release_metadata="$("$verifier_bin" \
