@@ -3,9 +3,11 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"nadi-agent/internal/provision"
 )
@@ -61,6 +63,10 @@ func readRegularFile(path string, maximumSize int64) ([]byte, error) {
 		return nil, errors.New("release input path must be absolute")
 	}
 
+	if maximumSize < 1 {
+		return nil, errors.New("release input size limit must be positive")
+	}
+
 	metadata, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -74,13 +80,57 @@ func readRegularFile(path string, maximumSize int64) ([]byte, error) {
 		return nil, errors.New("release input size is outside the allowed limit")
 	}
 
-	content, err := os.ReadFile(path)
+	descriptor, err := syscall.Open(
+		path,
+		syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC|syscall.O_NONBLOCK,
+		0,
+	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open release input without following symlinks: %w", err)
 	}
 
-	openedMetadata, err := os.Stat(path)
-	if err != nil || !os.SameFile(metadata, openedMetadata) {
+	file := os.NewFile(uintptr(descriptor), path)
+	if file == nil {
+		syscall.Close(descriptor)
+		return nil, errors.New("open release input returned an invalid file descriptor")
+	}
+	defer file.Close()
+
+	openedMetadata, err := file.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("inspect opened release input: %w", err)
+	}
+
+	if !openedMetadata.Mode().IsRegular() || !os.SameFile(metadata, openedMetadata) {
+		return nil, errors.New("release input changed while being opened")
+	}
+
+	content, err := io.ReadAll(io.LimitReader(file, maximumSize+1))
+	if err != nil {
+		return nil, fmt.Errorf("read release input: %w", err)
+	}
+
+	if len(content) < 1 || int64(len(content)) > maximumSize {
+		return nil, errors.New("release input size is outside the allowed limit")
+	}
+
+	finalMetadata, err := file.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("reinspect opened release input: %w", err)
+	}
+
+	currentPathMetadata, err := os.Lstat(path)
+	if err != nil {
+		return nil, fmt.Errorf("reinspect release input path: %w", err)
+	}
+
+	if currentPathMetadata.Mode()&os.ModeSymlink != 0 ||
+		!currentPathMetadata.Mode().IsRegular() ||
+		!os.SameFile(openedMetadata, currentPathMetadata) ||
+		!os.SameFile(openedMetadata, finalMetadata) ||
+		openedMetadata.Size() != finalMetadata.Size() ||
+		!openedMetadata.ModTime().Equal(finalMetadata.ModTime()) ||
+		int64(len(content)) != finalMetadata.Size() {
 		return nil, errors.New("release input changed while being read")
 	}
 
