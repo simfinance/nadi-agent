@@ -45,7 +45,7 @@ func (runner *fakeRunner) Run(
 		runner.queryCount++
 
 		if runner.queryCount == 1 {
-			return nil, exitCodeOne()
+			return []byte("dpkg-query: no packages found matching nadi-provision-helper\\n"), exitCodeOne()
 		}
 
 		return []byte(runner.version + "\t" + runner.architecture), nil
@@ -232,6 +232,20 @@ func TestRunInstallsOnlyTheExactSignedManifestVersion(t *testing.T) {
 
 	if len(runner.calls) != 4 {
 		t.Fatalf("expected four fixed package-manager calls, got %d", len(runner.calls))
+	}
+
+	for _, directory := range []string{
+		filepath.Join(listsPath, "partial"),
+		filepath.Join(root, "cache", "archives", "partial"),
+	} {
+		metadata, err := os.Stat(directory)
+		if err != nil {
+			t.Fatalf("inspect APT sandbox directory %s: %v", directory, err)
+		}
+
+		if metadata.Mode().Perm() != 0700 {
+			t.Errorf("APT sandbox directory %s mode = %04o, want 0700", directory, metadata.Mode().Perm())
+		}
 	}
 
 	updateCall := runner.calls[1]
