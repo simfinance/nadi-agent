@@ -43,7 +43,9 @@ apt/
             └── nadi-provision-helper/
 ```
 
-The publisher retains previously published versioned package files in the bucket. A new publication adds the immutable package version and replaces only the selected channel's indexes and signed metadata. It uploads package objects and index objects before publishing `InRelease`, which is the final channel-activation step.
+Each channel index contains every published helper package version in that channel. The workflow enumerates the existing non-draft GitHub Releases for the selected channel and downloads both architecture packages and detached signatures. This preserves exact older versions needed when a signed Central manifest selects an older Agent release.
+
+Package objects are immutable. On publication, an existing object is accepted only when its stored SHA-256 metadata matches the local package bytes; otherwise publication stops. A new publication adds missing immutable package objects, then uploads by-hash indexes, channel indexes, detached `Release.gpg`, and finally `InRelease`. Previously published package versions are never deleted by this workflow.
 
 ## GitHub Actions environment
 
@@ -76,12 +78,13 @@ The workflow `.github/workflows/publish-apt-repository.yml` is deliberately manu
 
 Before publication, the workflow:
 
-1. Downloads only the two architecture-specific helper packages and detached signatures from the selected GitHub release.
-2. Verifies both package signatures against the pinned NADI release public key.
-3. Validates package identity, version, architecture, contents, ownership/mode metadata, and absence of dependencies and maintainer scripts.
-4. Imports the dedicated OpenPGP archive key into an isolated temporary GPG home and verifies its configured fingerprint.
-5. Generates architecture-specific APT indexes, by-hash index objects, `Release`, detached `Release.gpg`, and signed `InRelease`.
-6. Uploads immutable package objects and indexes before publishing the signed channel metadata to R2.
+1. Confirms the selected release exists and belongs to the requested channel.
+2. Enumerates up to 1,000 non-draft GitHub Releases in that channel and downloads both architecture packages and detached signatures for each.
+3. Verifies each package signature against the pinned NADI release public key.
+4. Validates package identity, version, architecture, contents, ownership/mode metadata, absence of dependencies, and absence of maintainer scripts.
+5. Imports the dedicated OpenPGP archive key into an isolated temporary GPG home and verifies its configured fingerprint.
+6. Generates architecture-specific APT indexes, by-hash index objects, `Release`, detached `Release.gpg`, and signed `InRelease`.
+7. Uploads immutable package objects and indexes before publishing the signed channel metadata to R2.
 
 The workflow does not automatically publish when a GitHub Release is created. This prevents an accidental release event or tag push from publishing packages without an explicit maintainer action.
 
