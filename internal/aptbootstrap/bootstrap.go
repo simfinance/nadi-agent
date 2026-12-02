@@ -567,7 +567,7 @@ func validateTrustedParents(path string, expectedUID uint32) error {
 		}
 
 		stat, ok := metadata.Sys().(*syscall.Stat_t)
-		if !ok || stat.Uid != expectedUID {
+		if !ok || !isTrustedOwner(stat.Uid, expectedUID) {
 			return fmt.Errorf("parent %s is not owned by the trusted owner", current)
 		}
 
@@ -610,7 +610,7 @@ func ensureRootOwnedDirectory(path string, expectedUID uint32) error {
 		}
 
 		stat, ok := metadata.Sys().(*syscall.Stat_t)
-		if !ok || stat.Uid != expectedUID {
+		if !ok || !isTrustedOwner(stat.Uid, expectedUID) {
 			return fmt.Errorf("%s is not owned by the trusted owner", current)
 		}
 
@@ -620,6 +620,10 @@ func ensureRootOwnedDirectory(path string, expectedUID uint32) error {
 	}
 
 	return nil
+}
+
+func isTrustedOwner(actualUID uint32, expectedUID uint32) bool {
+	return actualUID == 0 || actualUID == expectedUID
 }
 
 func ValidatePackageVersion(version string) bool {
