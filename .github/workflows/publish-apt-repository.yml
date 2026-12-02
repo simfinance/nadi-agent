@@ -44,32 +44,32 @@ jobs:
                   set -euo pipefail
 
                   if ! printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?([+][0-9A-Za-z.-]+)?$'; then
-                      printf 'Release tag is malformed.\\n' >&2
+                      printf 'Release tag is malformed.\n' >&2
                       exit 1
                   fi
 
                   case "$CHANNEL" in
                       rc)
                           if ! printf '%s' "$RELEASE_TAG" | grep -Eq -- '-'; then
-                              printf 'The rc channel requires a prerelease tag.\\n' >&2
+                              printf 'The rc channel requires a prerelease tag.\n' >&2
                               exit 1
                           fi
                           ;;
                       stable)
                           if printf '%s' "$RELEASE_TAG" | grep -Eq -- '-'; then
-                              printf 'The stable channel does not accept prerelease tags.\\n' >&2
+                              printf 'The stable channel does not accept prerelease tags.\n' >&2
                               exit 1
                           fi
                           ;;
                       *)
-                          printf 'Unsupported APT channel.\\n' >&2
+                          printf 'Unsupported APT channel.\n' >&2
                           exit 1
                           ;;
                   esac
 
                   for variable_name in NADI_APT_SIGNING_PRIVATE_KEY_B64 NADI_APT_SIGNING_FINGERPRINT; do
                       if [ -z "${!variable_name:-}" ]; then
-                          printf 'Required signing configuration is missing: %s\\n' "$variable_name" >&2
+                          printf 'Required signing configuration is missing: %s\n' "$variable_name" >&2
                           exit 1
                       fi
                   done
@@ -90,17 +90,17 @@ jobs:
 
                   gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,tagName > "$RUNNER_TEMP/selected-release.json"
                   if ! jq -e --arg tag "$RELEASE_TAG" '.isDraft == false and .tagName == $tag' "$RUNNER_TEMP/selected-release.json" >/dev/null; then
-                      printf 'Selected release is missing, draft, or has an unexpected tag.\\n' >&2
+                      printf 'Selected release is missing, draft, or has an unexpected tag.\n' >&2
                       exit 1
                   fi
 
                   if [ "$CHANNEL" = "rc" ] && ! jq -e '.isPrerelease == true' "$RUNNER_TEMP/selected-release.json" >/dev/null; then
-                      printf 'RC channel requires a GitHub prerelease.\\n' >&2
+                      printf 'RC channel requires a GitHub prerelease.\n' >&2
                       exit 1
                   fi
 
                   if [ "$CHANNEL" = "stable" ] && jq -e '.isPrerelease == true' "$RUNNER_TEMP/selected-release.json" >/dev/null; then
-                      printf 'Stable channel rejects GitHub prereleases.\\n' >&2
+                      printf 'Stable channel rejects GitHub prereleases.\n' >&2
                       exit 1
                   fi
 
@@ -108,7 +108,7 @@ jobs:
 
                   release_count="$(jq 'length' "$RUNNER_TEMP/releases.json")"
                   if [ "$release_count" -ge 1000 ]; then
-                      printf 'Release history reached the API listing limit; refusing to publish an incomplete repository.\\n' >&2
+                      printf 'Release history reached the API listing limit; refusing to publish an incomplete repository.\n' >&2
                       exit 1
                   fi
 
@@ -119,8 +119,8 @@ jobs:
                       | .tagName
                   ' "$RUNNER_TEMP/releases.json")"
 
-                  if ! printf '%s\\n' "$selected_release_tags" | grep -Fxq "$RELEASE_TAG"; then
-                      printf 'Selected release is not part of the requested channel.\\n' >&2
+                  if ! printf '%s\n' "$selected_release_tags" | grep -Fxq "$RELEASE_TAG"; then
+                      printf 'Selected release is not part of the requested channel.\n' >&2
                       exit 1
                   fi
 
@@ -163,7 +163,7 @@ jobs:
                   actual_fingerprint="$(gpg --homedir "$gpg_home" --batch --with-colons --fingerprint "$NADI_APT_SIGNING_FINGERPRINT" | awk -F: '$1 == "fpr" { print $10; exit }')"
 
                   if [ "$actual_fingerprint" != "$NADI_APT_SIGNING_FINGERPRINT" ]; then
-                      printf 'Imported APT archive key does not match the configured fingerprint.\\n' >&2
+                      printf 'Imported APT archive key does not match the configured fingerprint.\n' >&2
                       exit 1
                   fi
 
@@ -181,14 +181,14 @@ jobs:
                       package_directory="$RUNNER_TEMP/nadi-helper-packages/$channel"
 
                       if [ -z "$(find "$package_directory" -maxdepth 1 -type f -name 'nadi-provision-helper_*.deb' -print -quit)" ]; then
-                          printf 'No published helper packages exist for channel %s; skipping it.\\n' "$channel"
+                          printf 'No published helper packages exist for channel %s; skipping it.\n' "$channel"
                           continue
                       fi
 
-                      bash scripts/build-apt-repository.sh \\
-                          "$package_directory" \\
-                          "$channel" \\
-                          "$channel_output_root/$channel" \\
+                      bash scripts/build-apt-repository.sh \
+                          "$package_directory" \
+                          "$channel" \
+                          "$channel_output_root/$channel" \
                           "$NADI_APT_SIGNING_FINGERPRINT"
                   done
 
@@ -208,7 +208,7 @@ jobs:
                   done
 
                   if [ ! -f "$repository_root/dists/rc/InRelease" ] && [ ! -f "$repository_root/dists/stable/InRelease" ]; then
-                      printf 'No signed APT channel was generated.\\n' >&2
+                      printf 'No signed APT channel was generated.\n' >&2
                       exit 1
                   fi
 
@@ -235,11 +235,11 @@ jobs:
 
                   site_size_bytes="$(du -sb "$pages_root" | awk '{print $1}')"
                   if [ "$site_size_bytes" -gt 900000000 ]; then
-                      printf 'Generated GitHub Pages site exceeds the 900 MB safety budget: %s bytes.\\n' "$site_size_bytes" >&2
+                      printf 'Generated GitHub Pages site exceeds the 900 MB safety budget: %s bytes.\n' "$site_size_bytes" >&2
                       exit 1
                   fi
 
-                  printf 'Generated GitHub Pages site size: %s bytes.\\n' "$site_size_bytes"
+                  printf 'Generated GitHub Pages site size: %s bytes.\n' "$site_size_bytes"
 
             - name: Upload GitHub Pages artifact
               uses: actions/upload-pages-artifact@v3
