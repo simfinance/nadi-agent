@@ -267,7 +267,10 @@ jobs:
                       exit 1
                   fi
 
-                  mkdir -p dist
+                  mkdir -p dist/tools
+                  GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o dist/tools/nadi-release-verifier-linux-amd64 ./cmd/nadi-release-verifier
+                  chmod 0755 dist/tools/nadi-release-verifier-linux-amd64
+
                   for architecture in amd64 arm64; do
                       binary_path="dist/nadi-agent-linux-$architecture"
                       package_path="dist/nadi-provision-helper_${agent_version}_${architecture}.deb"
