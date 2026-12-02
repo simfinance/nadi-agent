@@ -46,63 +46,81 @@ if ! command -v aws >/dev/null 2>&1; then
 fi
 
 channel_directory="$repository_root/dists/$channel"
+package_directory="$repository_root/pool/main/n/nadi-provision-helper"
+
 if [ ! -f "$channel_directory/InRelease" ] ||
     [ ! -f "$channel_directory/Release" ] ||
-    [ ! -f "$channel_directory/Release.gpg" ]; then
-    printf 'Signed channel metadata is incomplete.\n' >&2
+    [ ! -f "$channel_directory/Release.gpg" ] ||
+    [ ! -d "$package_directory" ]; then
+    printf 'Signed channel metadata or package pool is incomplete.\n' >&2
     exit 1
 fi
 
 bucket_name="${destination#s3://}"
-package_directory="$repository_root/pool/main/n/nadi-provision-helper"
 
-for package_path in "$package_directory"/*.deb; do
+shopt -s nullglob
+package_paths=("$package_directory"/*.deb)
+shopt -u nullglob
+
+if [ "${#package_paths[@]}" -eq 0 ]; then
+    printf 'No immutable helper package objects are available for publication.\n' >&2
+    exit 1
+fi
+
+for package_path in "${package_paths[@]}"; do
     package_name="$(basename "$package_path")"
     object_key="apt/pool/main/n/nadi-provision-helper/$package_name"
+    local_digest="$(sha256sum "$package_path" | awk '{print $1}')"
 
-    if aws s3api head-object --bucket "$bucket_name" --key "$object_key" \
-        --endpoint-url "$endpoint_url" >/dev/null 2>&1; then
-        printf 'Refusing to overwrite immutable package object: %s\n' "$object_key" >&2
-        exit 1
+    if remote_digest="$(aws s3api head-object \
+        --bucket "$bucket_name" \
+        --key "$object_key" \
+        --endpoint-url "$endpoint_url" \
+        --query 'Metadata.sha256' \
+        --output text 2>/dev/null)"; then
+        if [ "$remote_digest" != "$local_digest" ]; then
+            printf 'Refusing to overwrite immutable package with different bytes: %s\n' "$object_key" >&2
+            exit 1
+        fi
+    else
+        aws s3 cp "$package_path" "s3://$bucket_name/$object_key" \
+            --endpoint-url "$endpoint_url" \
+            --only-show-errors \
+            --cache-control "public, max-age=31536000, immutable" \
+            --metadata "sha256=$local_digest"
     fi
 done
-
-aws s3 cp "$repository_root/pool" "$destination/apt/pool" \
-    --recursive \
-    --endpoint-url "$endpoint_url" \
-    --only-show-errors \
-    --cache-control "public, max-age=31536000, immutable"
 
 for architecture in amd64 arm64; do
     index_directory="$channel_directory/main/binary-$architecture"
 
-    aws s3 cp "$index_directory" "$destination/apt/dists/$channel/main/binary-$architecture" \
+    aws s3 cp "$index_directory" "s3://$bucket_name/apt/dists/$channel/main/binary-$architecture" \
         --recursive \
         --endpoint-url "$endpoint_url" \
         --only-show-errors \
         --exclude "by-hash/*" \
         --cache-control "public, max-age=60"
 
-    aws s3 cp "$index_directory/by-hash" "$destination/apt/dists/$channel/main/binary-$architecture/by-hash" \
+    aws s3 cp "$index_directory/by-hash" "s3://$bucket_name/apt/dists/$channel/main/binary-$architecture/by-hash" \
         --recursive \
         --endpoint-url "$endpoint_url" \
         --only-show-errors \
         --cache-control "public, max-age=31536000, immutable"
 done
 
-aws s3 cp "$channel_directory/Release" "$destination/apt/dists/$channel/Release" \
+aws s3 cp "$channel_directory/Release" "s3://$bucket_name/apt/dists/$channel/Release" \
     --endpoint-url "$endpoint_url" \
     --only-show-errors \
     --cache-control "public, max-age=60"
 
-aws s3 cp "$channel_directory/Release.gpg" "$destination/apt/dists/$channel/Release.gpg" \
+aws s3 cp "$channel_directory/Release.gpg" "s3://$bucket_name/apt/dists/$channel/Release.gpg" \
     --endpoint-url "$endpoint_url" \
     --only-show-errors \
     --cache-control "public, max-age=60"
 
-aws s3 cp "$channel_directory/InRelease" "$destination/apt/dists/$channel/InRelease" \
+aws s3 cp "$channel_directory/InRelease" "s3://$bucket_name/apt/dists/$channel/InRelease" \
     --endpoint-url "$endpoint_url" \
     --only-show-errors \
     --cache-control "public, max-age=60"
 
-printf 'Published signed APT channel %s to %s/apt\n' "$channel" "$destination"
+printf 'Published signed APT channel %s to s3://%s/apt\n' "$channel" "$bucket_name"
