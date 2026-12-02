@@ -77,6 +77,8 @@ Configure GitHub Pages once in the `simfinance/nadi-agent` repository:
 
 The publishing workflow deploys the generated artifact using `actions/upload-pages-artifact` and `actions/deploy-pages`. The Pages deployment environment is named `github-pages`.
 
+GitHub requires a `workflow_dispatch` workflow to exist on the repository's default branch before it can be manually dispatched. When this release-candidate change is promoted to the default branch, the workflow becomes manually dispatchable; select `release-candidate/agent-v0.7.6-rc1` as the run ref when publishing this RC so the matching build scripts and release metadata are used.
+
 Create a protected GitHub Actions environment named `nadi-package-publishing`. Restrict deployment to authorized maintainers and require approval according to the project's release policy.
 
 Required environment variable:
