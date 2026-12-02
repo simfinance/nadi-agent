@@ -464,7 +464,7 @@ func (b *Bootstrap) rejectHelperDowngrade(ctx context.Context, requestedVersion 
 		environment,
 	)
 	if err != nil {
-		if isExitCode(err, 1) {
+		if isExitCode(err, 1) && strings.Contains(strings.ToLower(string(output)), "no packages found matching") {
 			return nil
 		}
 
