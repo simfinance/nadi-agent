@@ -460,7 +460,7 @@ func (b *Bootstrap) rejectHelperDowngrade(ctx context.Context, requestedVersion 
 	output, err := b.config.Runner.Run(
 		ctx,
 		b.config.DpkgQuery,
-		[]string{"-W", "-f=${Version}\\t${Architecture}", packageName},
+		[]string{"-W", "-f=${Version}\t${Architecture}", packageName},
 		environment,
 	)
 	if err != nil {
@@ -471,7 +471,7 @@ func (b *Bootstrap) rejectHelperDowngrade(ctx context.Context, requestedVersion 
 		return fmt.Errorf("inspect installed NADI helper package version: %w", err)
 	}
 
-	installedMetadata := strings.Split(strings.TrimSpace(string(output)), "\\t")
+	installedMetadata := strings.Split(strings.TrimSpace(string(output)), "\t")
 	if len(installedMetadata) != 2 || installedMetadata[0] == "" || installedMetadata[1] == "" {
 		return errors.New("installed NADI helper package metadata is malformed")
 	}
