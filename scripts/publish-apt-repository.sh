@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage()
 {
-    printf 'Usage: %s <repository-root> <channel> <s3-destination> <r2-endpoint-url>\n' "$0" >&2
+    printf 'Usage: %s <repository-root> <channel> <s3-destination> <s3-endpoint-url>\n' "$0" >&2
 }
 
 if [ "$#" -ne 4 ]; then
@@ -36,7 +36,7 @@ if ! printf '%s' "$destination" | grep -Eq '^s3://[A-Za-z0-9.-]+$'; then
 fi
 
 if ! printf '%s' "$endpoint_url" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]+)?$'; then
-    printf 'R2 endpoint must be an HTTPS origin.\n' >&2
+    printf 'S3-compatible storage endpoint must be an HTTPS origin.\n' >&2
     exit 1
 fi
 
