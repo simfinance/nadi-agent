@@ -22,7 +22,7 @@ if [ ! -d "$package_directory" ] || [ -L "$package_directory" ]; then
     exit 1
 fi
 
-if ! printf '%s' "$version" | grep -Eq '^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$'; then
+if ! printf '%s' "$version" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?([+][0-9A-Za-z.-]+)?$'; then
     printf 'Invalid Debian package version.\n' >&2
     exit 1
 fi
@@ -81,7 +81,7 @@ for architecture in amd64 arm64; do
         exit 1
     fi
 
-    scripts/verify-helper-package-signature.sh "$public_key" "$package_path" "$signature_path"
+    bash scripts/verify-helper-package-signature.sh "$public_key" "$package_path" "$signature_path"
 
     actual_package="$(dpkg-deb --field "$package_path" Package)"
     actual_version="$(dpkg-deb --field "$package_path" Version)"
@@ -98,19 +98,22 @@ for architecture in amd64 arm64; do
 
     dpkg-deb --contents "$package_path" > "$temporary_directory/package-contents.txt"
     if [ "$(wc -l < "$temporary_directory/package-contents.txt" | tr -d ' ')" -ne 1 ] ||
-        ! grep -Eq '^-rwxr-xr-x root/root[[:space:]]+[0-9]+[[:space:]]+[^ ]+/usr/libexec/nadi/nadi-provision$' "$temporary_directory/package-contents.txt"; then
+        ! grep -Eq '^-rwxr-xr-x root/root[[:space:]]+[0-9]+[[:space:]]+[.]/usr/libexec/nadi/nadi-provision$' "$temporary_directory/package-contents.txt"; then
         printf 'Package contains unexpected files or helper metadata: %s\n' "$package_name" >&2
         cat "$temporary_directory/package-contents.txt" >&2
         exit 1
     fi
 
-    dpkg-deb --control "$package_path" "$temporary_directory/control-$architecture"
-    for forbidden in preinst postinst prerm postrm config triggers; do
-        if [ -e "$temporary_directory/control-$architecture/$forbidden" ]; then
-            printf 'Package contains forbidden maintainer metadata: %s\n' "$forbidden" >&2
-            exit 1
-        fi
-    done
+    control_directory="$temporary_directory/control-$architecture"
+    mkdir -p "$control_directory"
+    dpkg-deb --control "$package_path" "$control_directory"
+
+    control_file_count="$(find "$control_directory" -mindepth 1 -maxdepth 1 -type f | wc -l | tr -d ' ')"
+    if [ "$control_file_count" -ne 1 ] || [ ! -f "$control_directory/control" ]; then
+        printf 'Package contains unexpected control metadata: %s\n' "$package_name" >&2
+        find "$control_directory" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' >&2
+        exit 1
+    fi
 
     install -m 0644 "$package_path" "$repository_root/pool/main/n/nadi-provision-helper/$package_name"
 done
@@ -118,18 +121,33 @@ done
 for architecture in amd64 arm64; do
     index_directory="$repository_root/dists/$channel/main/binary-$architecture"
     install -d -m 0755 "$index_directory"
+
     (
         cd "$repository_root"
         apt-ftparchive packages pool/main/n/nadi-provision-helper |
             awk -v expected_architecture="$architecture" '
-                BEGIN { RS = ""; ORS = "\n\n" }
+                BEGIN {
+                    RS = ""
+                    ORS = "\n\n"
+                }
                 {
-                    if ($0 ~ ("Architecture: " expected_architecture "([\n]|$)")) {
+                    package_architecture = ""
+                    line_count = split($0, lines, "\n")
+
+                    for (line_index = 1; line_index <= line_count; line_index++) {
+                        if (lines[line_index] ~ /^Architecture: /) {
+                            sub(/^Architecture: /, "", lines[line_index])
+                            package_architecture = lines[line_index]
+                        }
+                    }
+
+                    if (package_architecture == expected_architecture) {
                         print $0
                     }
                 }
             ' > "$index_directory/Packages"
     )
+
     gzip -n -9c "$index_directory/Packages" > "$index_directory/Packages.gz"
 
     package_count="$(grep -c '^Package: nadi-provision-helper$' "$index_directory/Packages" || true)"
@@ -138,9 +156,12 @@ for architecture in amd64 arm64; do
         exit 1
     fi
 
-    index_digest="$(sha256sum "$index_directory/Packages" | awk '{print $1}')"
     install -d -m 0755 "$index_directory/by-hash/SHA256"
-    install -m 0644 "$index_directory/Packages" "$index_directory/by-hash/SHA256/$index_digest"
+
+    for index_file in Packages Packages.gz; do
+        index_digest="$(sha256sum "$index_directory/$index_file" | awk '{print $1}')"
+        install -m 0644 "$index_directory/$index_file" "$index_directory/by-hash/SHA256/$index_digest"
+    done
 done
 
 release_directory="$repository_root/dists/$channel"
@@ -160,9 +181,11 @@ EOF
     apt-ftparchive -c "$temporary_directory/release.conf" release "dists/$channel" > "$release_directory/Release"
 )
 
-gpg --batch --yes --local-user "$archive_key_fingerprint" --digest-algo SHA256     --clearsign --output "$release_directory/InRelease" "$release_directory/Release"
+gpg --batch --yes --local-user "$archive_key_fingerprint" --digest-algo SHA256 \
+    --clearsign --output "$release_directory/InRelease" "$release_directory/Release"
 
-gpg --batch --yes --local-user "$archive_key_fingerprint" --digest-algo SHA256     --detach-sign --output "$release_directory/Release.gpg" "$release_directory/Release"
+gpg --batch --yes --local-user "$archive_key_fingerprint" --digest-algo SHA256 \
+    --detach-sign --output "$release_directory/Release.gpg" "$release_directory/Release"
 
 gpg --batch --verify "$release_directory/Release.gpg" "$release_directory/Release" >/dev/null 2>&1
 gpg --batch --verify "$release_directory/InRelease" >/dev/null 2>&1
