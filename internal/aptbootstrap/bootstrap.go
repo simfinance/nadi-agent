@@ -9,8 +9,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"net/url"
+	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"runtime"
@@ -28,16 +29,16 @@ const (
 	maximumKeyringBytes    = 1 << 20
 	maximumCommandOutput   = 64 << 10
 
-	packageName     = "nadi-provision-helper"
-	helperPath      = "/usr/libexec/nadi/nadi-provision"
-	aptGetPath      = "/usr/bin/apt-get"
-	dpkgQueryPath   = "/usr/bin/dpkg-query"
-	dpkgPath        = "/usr/bin/dpkg"
-	sourceListPath  = "/etc/apt/sources.list.d/nadi.list"
-	keyringPath     = "/usr/share/keyrings/nadi-archive-keyring.gpg"
-	listsRoot       = "/var/lib/nadi-apt-bootstrap/lists"
-	cacheRoot       = "/var/cache/nadi-apt-bootstrap"
-	aptRequestFlag  = "--request-stdin"
+	packageName    = "nadi-provision-helper"
+	helperPath     = "/usr/libexec/nadi/nadi-provision"
+	aptGetPath     = "/usr/bin/apt-get"
+	dpkgQueryPath  = "/usr/bin/dpkg-query"
+	dpkgPath       = "/usr/bin/dpkg"
+	sourceListPath = "/etc/apt/sources.list.d/nadi.list"
+	keyringPath    = "/usr/share/keyrings/nadi-archive-keyring.gpg"
+	listsRoot      = "/var/lib/nadi-apt-bootstrap/lists"
+	cacheRoot      = "/var/cache/nadi-apt-bootstrap"
+	aptRequestFlag = "--request-stdin"
 )
 
 type Request struct {
@@ -81,20 +82,20 @@ func (commandRunner) Run(
 }
 
 type Config struct {
-	EffectiveUID  func() int
-	VerifyRelease func([]byte, string) (provision.ReleaseManifest, error)
-	ExpectedUID   uint32
-	APTUID        uint32
-	APTGID        uint32
-	SourceList    string
-	Keyring       string
+	EffectiveUID   func() int
+	VerifyRelease  func([]byte, string) (provision.ReleaseManifest, error)
+	ExpectedUID    uint32
+	APTUID         uint32
+	APTGID         uint32
+	SourceList     string
+	Keyring        string
 	ListsDirectory string
 	CacheDirectory string
-	AptGet        string
-	DpkgQuery     string
-	Dpkg          string
-	Helper        string
-	Runner        Runner
+	AptGet         string
+	DpkgQuery      string
+	Dpkg           string
+	Helper         string
+	Runner         Runner
 }
 
 type Bootstrap struct {
@@ -141,7 +142,7 @@ func New(config Config) (*Bootstrap, error) {
 		"APT executable":  config.AptGet,
 		"dpkg-query":      config.DpkgQuery,
 		"dpkg executable": config.Dpkg,
-		"helper path":    config.Helper,
+		"helper path":     config.Helper,
 	} {
 		if path == "" || !filepath.IsAbs(path) {
 			return nil, fmt.Errorf("%s path must be absolute", name)
@@ -373,8 +374,8 @@ func (b *Bootstrap) validateAPTTrustConfiguration() error {
 	}
 
 	for label, path := range map[string]string{
-		"APT executable": b.config.AptGet,
-		"dpkg-query":     b.config.DpkgQuery,
+		"APT executable":  b.config.AptGet,
+		"dpkg-query":      b.config.DpkgQuery,
 		"dpkg executable": b.config.Dpkg,
 	} {
 		if err := validateTrustedExecutable(path, b.config.ExpectedUID); err != nil {
