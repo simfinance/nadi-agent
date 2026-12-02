@@ -11,8 +11,10 @@ import (
 	"os"
 	"os/exec"
 	"net/url"
+	"os/user"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -82,6 +84,8 @@ type Config struct {
 	EffectiveUID  func() int
 	VerifyRelease func([]byte, string) (provision.ReleaseManifest, error)
 	ExpectedUID   uint32
+	APTUID        uint32
+	APTGID        uint32
 	SourceList    string
 	Keyring       string
 	ListsDirectory string
@@ -206,6 +210,7 @@ func (b *Bootstrap) Run(ctx context.Context, input io.Reader) (Result, error) {
 		"-o", "Dir::State::lists=" + b.config.ListsDirectory,
 		"-o", "Dir::Cache::pkgcache=" + filepath.Join(b.config.CacheDirectory, "pkgcache.bin"),
 		"-o", "Dir::Cache::srcpkgcache=" + filepath.Join(b.config.CacheDirectory, "srcpkgcache.bin"),
+		"-o", "Dir::Cache::archives=" + filepath.Join(b.config.CacheDirectory, "archives"),
 	}
 
 	updateArgs := append(append([]string{}, aptOptions...), "update")
@@ -419,12 +424,27 @@ func (b *Bootstrap) ensureAPTListsDirectory() error {
 	}
 
 	partialDirectory := filepath.Join(b.config.ListsDirectory, "partial")
-	if err := ensureRootOwnedDirectory(partialDirectory, b.config.ExpectedUID); err != nil {
-		return fmt.Errorf("prepare isolated NADI APT partial directory: %w", err)
-	}
-
 	if err := ensureRootOwnedDirectory(b.config.CacheDirectory, b.config.ExpectedUID); err != nil {
 		return fmt.Errorf("prepare isolated NADI APT cache directory: %w", err)
+	}
+
+	aptUID, aptGID, err := b.aptSandboxIdentity()
+	if err != nil {
+		return err
+	}
+
+	if err := ensureOwnedDirectory(partialDirectory, aptUID, aptGID, b.config.ExpectedUID); err != nil {
+		return fmt.Errorf("prepare NADI APT lists partial directory: %w", err)
+	}
+
+	archivesDirectory := filepath.Join(b.config.CacheDirectory, "archives")
+	if err := ensureRootOwnedDirectory(archivesDirectory, b.config.ExpectedUID); err != nil {
+		return fmt.Errorf("prepare isolated NADI APT archive directory: %w", err)
+	}
+
+	archivesPartialDirectory := filepath.Join(archivesDirectory, "partial")
+	if err := ensureOwnedDirectory(archivesPartialDirectory, aptUID, aptGID, b.config.ExpectedUID); err != nil {
+		return fmt.Errorf("prepare NADI APT archive partial directory: %w", err)
 	}
 
 	return nil
@@ -590,6 +610,71 @@ func validateTrustedParents(path string, expectedUID uint32) error {
 		if metadata.Mode().Perm()&0022 != 0 {
 			return fmt.Errorf("parent %s is writable by group or other users", current)
 		}
+	}
+
+	return nil
+}
+
+func (b *Bootstrap) aptSandboxIdentity() (uint32, uint32, error) {
+	if b.config.APTUID != 0 && b.config.APTGID != 0 {
+		return b.config.APTUID, b.config.APTGID, nil
+	}
+
+	account, err := user.Lookup("_apt")
+	if err != nil {
+		return 0, 0, fmt.Errorf("lookup the Debian APT sandbox account: %w", err)
+	}
+
+	uid, err := strconv.ParseUint(account.Uid, 10, 32)
+	if err != nil || uid == 0 {
+		return 0, 0, errors.New("Debian APT sandbox account has an invalid UID")
+	}
+
+	gid, err := strconv.ParseUint(account.Gid, 10, 32)
+	if err != nil {
+		return 0, 0, errors.New("Debian APT sandbox account has an invalid GID")
+	}
+
+	return uint32(uid), uint32(gid), nil
+}
+
+func ensureOwnedDirectory(path string, expectedUID uint32, expectedGID uint32, trustedParentUID uint32) error {
+	if err := validateTrustedParents(filepath.Dir(path), trustedParentUID); err != nil {
+		return err
+	}
+
+	metadata, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		if err := os.Mkdir(path, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+			return err
+		}
+
+		if err := os.Chown(path, int(expectedUID), int(expectedGID)); err != nil {
+			return err
+		}
+
+		if err := os.Chmod(path, 0700); err != nil {
+			return err
+		}
+
+		metadata, err = os.Lstat(path)
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if metadata.Mode()&os.ModeSymlink != 0 || !metadata.IsDir() {
+		return errors.New("APT sandbox directory must be a real directory")
+	}
+
+	stat, ok := metadata.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != expectedUID || stat.Gid != expectedGID {
+		return errors.New("APT sandbox directory owner or group is invalid")
+	}
+
+	if metadata.Mode().Perm() != 0700 {
+		return errors.New("APT sandbox directory mode must be exactly 0700")
 	}
 
 	return nil
