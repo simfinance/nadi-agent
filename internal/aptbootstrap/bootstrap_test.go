@@ -182,6 +182,8 @@ func TestRunInstallsOnlyTheExactSignedManifestVersion(t *testing.T) {
 			return 0
 		},
 		ExpectedUID:    expectedUID,
+		APTUID:         expectedUID,
+		APTGID:         uint32(os.Getgid()),
 		SourceList:     sourcePath,
 		Keyring:        keyringPath,
 		ListsDirectory: listsPath,
