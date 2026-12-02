@@ -139,10 +139,31 @@ jobs:
                           [ -n "$release_tag" ] || continue
 
                           release_version="${release_tag#v}"
+                          gh release view "$release_tag" --json assets > "$RUNNER_TEMP/release-assets.json"
+
+                          helper_asset_count="$(jq '[.assets[] | select(.name | startswith("nadi-provision-helper_"))] | length' "$RUNNER_TEMP/release-assets.json")"
+                          if [ "$helper_asset_count" -eq 0 ]; then
+                              if [ "$release_tag" = "$RELEASE_TAG" ]; then
+                                  printf 'Selected release does not contain signed helper packages.\\n' >&2
+                                  exit 1
+                              fi
+
+                              printf 'Skipping pre-helper release %s.\\n' "$release_tag"
+                              continue
+                          fi
+
                           for architecture in amd64 arm64; do
                               package_name="nadi-provision-helper_${release_version}_${architecture}.deb"
+                              signature_name="$package_name.sig"
+
+                              if ! jq -e --arg name "$package_name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/release-assets.json" >/dev/null ||
+                                  ! jq -e --arg name "$signature_name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/release-assets.json" >/dev/null; then
+                                  printf 'Release %s has an incomplete helper package set for %s.\\n' "$release_tag" "$architecture" >&2
+                                  exit 1
+                              fi
+
                               gh release download "$release_tag" --pattern "$package_name" --dir "$package_root/$channel"
-                              gh release download "$release_tag" --pattern "$package_name.sig" --dir "$package_root/$channel"
+                              gh release download "$release_tag" --pattern "$signature_name" --dir "$package_root/$channel"
                           done
                       done <<< "$channel_release_tags"
                   done
