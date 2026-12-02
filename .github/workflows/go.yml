@@ -272,6 +272,11 @@ jobs:
                   chmod 0755 dist/tools/nadi-release-verifier-linux-amd64
 
                   for architecture in amd64 arm64; do
+                      GOOS=linux GOARCH="$architecture" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "dist/tools/nadi-apt-bootstrap-linux-$architecture" ./cmd/nadi-apt-bootstrap
+                      chmod 0755 "dist/tools/nadi-apt-bootstrap-linux-$architecture"
+                  done
+
+                  for architecture in amd64 arm64; do
                       binary_path="dist/nadi-agent-linux-$architecture"
                       package_path="dist/nadi-provision-helper_${agent_version}_${architecture}.deb"
 
@@ -300,7 +305,7 @@ jobs:
 
                   (
                       cd dist
-                      sha256sum nadi-agent-linux-amd64 nadi-agent-linux-arm64 nadi-provision-helper_*.deb > SHA256SUMS
+                      sha256sum nadi-agent-linux-amd64 nadi-agent-linux-arm64 nadi-provision-helper_*.deb tools/nadi-apt-bootstrap-linux-amd64 tools/nadi-apt-bootstrap-linux-arm64 > SHA256SUMS
                   )
 
                   archive_name="nadi-agent-${agent_version}-unsigned.tar.gz"
@@ -310,6 +315,13 @@ jobs:
                   for binary_name in nadi-agent-linux-amd64 nadi-agent-linux-arm64; do
                       if ! printf '%s\n' "$archive_listing" | grep -Eq "^-rwxr-xr-x .* \./$binary_name$"; then
                           printf 'Release archive does not preserve executable mode for %s.\n' "$binary_name" >&2
+                          exit 1
+                      fi
+                  done
+
+                  for bootstrap_name in nadi-apt-bootstrap-linux-amd64 nadi-apt-bootstrap-linux-arm64; do
+                      if ! printf '%s\n' "$archive_listing" | grep -Eq "^-rwxr-xr-x .* \./tools/$bootstrap_name$"; then
+                          printf 'Release archive does not preserve executable mode for %s.\n' "$bootstrap_name" >&2
                           exit 1
                       fi
                   done
