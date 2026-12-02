@@ -29,12 +29,7 @@ jobs:
         permissions:
             contents: read
         env:
-            AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-            AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
             AWS_DEFAULT_REGION: auto
-            R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
-            R2_BUCKET: ${{ vars.R2_BUCKET }}
-            NADI_APT_SIGNING_PRIVATE_KEY_B64: ${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
             NADI_APT_SIGNING_FINGERPRINT: ${{ vars.NADI_APT_SIGNING_FINGERPRINT }}
         steps:
             - name: Check out publisher code
@@ -44,6 +39,11 @@ jobs:
               env:
                   RELEASE_TAG: ${{ inputs.release_tag }}
                   CHANNEL: ${{ inputs.channel }}
+                  R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+                  R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+                  R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+                  R2_BUCKET: ${{ vars.R2_BUCKET }}
+                  NADI_APT_SIGNING_PRIVATE_KEY_B64: ${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
               shell: bash
               run: |
                   set -euo pipefail
@@ -134,6 +134,8 @@ jobs:
                   done <<< "$channel_release_tags"
 
             - name: Import isolated APT archive signing key
+              env:
+                  NADI_APT_SIGNING_PRIVATE_KEY_B64: ${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
               shell: bash
               run: |
                   set -euo pipefail
@@ -169,6 +171,10 @@ jobs:
             - name: Publish repository to Cloudflare R2
               env:
                   CHANNEL: ${{ inputs.channel }}
+                  AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+                  AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+                  R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+                  R2_BUCKET: ${{ vars.R2_BUCKET }}
               shell: bash
               run: |
                   set -euo pipefail
