@@ -630,12 +630,7 @@ func (b *Bootstrap) aptSandboxIdentity() (uint32, uint32, error) {
 		return 0, 0, errors.New("Debian APT sandbox account has an invalid UID")
 	}
 
-	gid, err := strconv.ParseUint(account.Gid, 10, 32)
-	if err != nil {
-		return 0, 0, errors.New("Debian APT sandbox account has an invalid GID")
-	}
-
-	return uint32(uid), uint32(gid), nil
+	return uint32(uid), 0, nil
 }
 
 func ensureOwnedDirectory(path string, expectedUID uint32, expectedGID uint32, trustedParentUID uint32) error {
