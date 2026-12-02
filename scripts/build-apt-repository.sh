@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage()
+{
+    printf 'Usage: %s <signed-package-directory> <version> <channel> <output-directory> <archive-key-fingerprint>\n' "$0" >&2
+}
+
+if [ "$#" -ne 5 ]; then
+    usage
+    exit 2
+fi
+
+package_directory="$1"
+version="$2"
+channel="$3"
+output_directory="$4"
+archive_key_fingerprint="$5"
+
+if [ ! -d "$package_directory" ] || [ -L "$package_directory" ]; then
+    printf 'Package directory must be a regular non-symlink directory.\n' >&2
+    exit 1
+fi
+
+if ! printf '%s' "$version" | grep -Eq '^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$'; then
+    printf 'Invalid Debian package version.\n' >&2
+    exit 1
+fi
+
+case "$channel" in
+    rc|stable)
+        ;;
+    *)
+        printf 'Unsupported APT channel: %s\n' "$channel" >&2
+        exit 1
+        ;;
+esac
+
+if ! printf '%s' "$archive_key_fingerprint" | grep -Eq '^[A-Fa-f0-9]{40,64}$'; then
+    printf 'Archive signing-key fingerprint is malformed.\n' >&2
+    exit 1
+fi
+
+for command_name in dpkg-deb apt-ftparchive gzip sha256sum gpg; do
+    if ! command -v "$command_name" >/dev/null 2>&1; then
+        printf 'Required command is unavailable: %s\n' "$command_name" >&2
+        exit 1
+    fi
+done
+
+gpg --batch --list-secret-keys "$archive_key_fingerprint" >/dev/null 2>&1 || {
+    printf 'The configured archive signing key is not available in the GPG keyring.\n' >&2
+    exit 1
+}
+
+public_key="$PWD/release/public-keys/release-signing-public.pem"
+if [ ! -f "$public_key" ] || [ -L "$public_key" ]; then
+    printf 'Pinned NADI release public key is unavailable.\n' >&2
+    exit 1
+fi
+
+temporary_directory="$(mktemp -d)"
+trap 'rm -rf "$temporary_directory"' EXIT
+
+repository_root="$output_directory/apt"
+rm -rf "$repository_root"
+install -d -m 0755 "$repository_root/pool/main/n/nadi-provision-helper"
+
+for architecture in amd64 arm64; do
+    package_name="nadi-provision-helper_${version}_${architecture}.deb"
+    package_path="$package_directory/$package_name"
+    signature_path="$package_path.sig"
+
+    if [ ! -f "$package_path" ] || [ -L "$package_path" ]; then
+        printf 'Missing regular package artifact: %s\n' "$package_name" >&2
+        exit 1
+    fi
+
+    if [ ! -f "$signature_path" ] || [ -L "$signature_path" ]; then
+        printf 'Missing regular package signature: %s\n' "$package_name.sig" >&2
+        exit 1
+    fi
+
+    scripts/verify-helper-package-signature.sh "$public_key" "$package_path" "$signature_path"
+
+    actual_package="$(dpkg-deb --field "$package_path" Package)"
+    actual_version="$(dpkg-deb --field "$package_path" Version)"
+    actual_architecture="$(dpkg-deb --field "$package_path" Architecture)"
+    actual_dependencies="$(dpkg-deb --field "$package_path" Depends 2>/dev/null || true)"
+
+    if [ "$actual_package" != "nadi-provision-helper" ] ||
+        [ "$actual_version" != "$version" ] ||
+        [ "$actual_architecture" != "$architecture" ] ||
+        [ -n "$actual_dependencies" ]; then
+        printf 'Package metadata does not match the expected identity: %s\n' "$package_name" >&2
+        exit 1
+    fi
+
+    dpkg-deb --contents "$package_path" > "$temporary_directory/package-contents.txt"
+    if [ "$(wc -l < "$temporary_directory/package-contents.txt" | tr -d ' ')" -ne 1 ] ||
+        ! grep -Eq '^-rwxr-xr-x root/root[[:space:]]+[0-9]+[[:space:]]+[^ ]+/usr/libexec/nadi/nadi-provision$' "$temporary_directory/package-contents.txt"; then
+        printf 'Package contains unexpected files or helper metadata: %s\n' "$package_name" >&2
+        cat "$temporary_directory/package-contents.txt" >&2
+        exit 1
+    fi
+
+    dpkg-deb --control "$package_path" "$temporary_directory/control-$architecture"
+    for forbidden in preinst postinst prerm postrm config triggers; do
+        if [ -e "$temporary_directory/control-$architecture/$forbidden" ]; then
+            printf 'Package contains forbidden maintainer metadata: %s\n' "$forbidden" >&2
+            exit 1
+        fi
+    done
+
+    install -m 0644 "$package_path" "$repository_root/pool/main/n/nadi-provision-helper/$package_name"
+done
+
+for architecture in amd64 arm64; do
+    index_directory="$repository_root/dists/$channel/main/binary-$architecture"
+    install -d -m 0755 "$index_directory"
+    (
+        cd "$repository_root"
+        apt-ftparchive packages pool/main/n/nadi-provision-helper |
+            awk -v expected_architecture="$architecture" '
+                BEGIN { RS = ""; ORS = "\n\n" }
+                {
+                    if ($0 ~ ("Architecture: " expected_architecture "([\n]|$)")) {
+                        print $0
+                    }
+                }
+            ' > "$index_directory/Packages"
+    )
+    gzip -n -9c "$index_directory/Packages" > "$index_directory/Packages.gz"
+
+    package_count="$(grep -c '^Package: nadi-provision-helper$' "$index_directory/Packages" || true)"
+    if [ "$package_count" -ne 1 ]; then
+        printf 'Expected exactly one helper package in %s index.\n' "$architecture" >&2
+        exit 1
+    fi
+
+    index_digest="$(sha256sum "$index_directory/Packages" | awk '{print $1}')"
+    install -d -m 0755 "$index_directory/by-hash/SHA256"
+    install -m 0644 "$index_directory/Packages" "$index_directory/by-hash/SHA256/$index_digest"
+done
+
+release_directory="$repository_root/dists/$channel"
+cat > "$temporary_directory/release.conf" <<EOF
+APT::FTPArchive::Release::Origin "NADI";
+APT::FTPArchive::Release::Label "NADI Agent";
+APT::FTPArchive::Release::Suite "$channel";
+APT::FTPArchive::Release::Codename "$channel";
+APT::FTPArchive::Release::Architectures "amd64 arm64";
+APT::FTPArchive::Release::Components "main";
+APT::FTPArchive::Release::Description "NADI trusted provisioning helper packages";
+APT::FTPArchive::Release::Acquire-By-Hash "yes";
+EOF
+
+(
+    cd "$repository_root"
+    apt-ftparchive -c "$temporary_directory/release.conf" release "dists/$channel" > "$release_directory/Release"
+)
+
+gpg --batch --yes --local-user "$archive_key_fingerprint" --digest-algo SHA256     --clearsign --output "$release_directory/InRelease" "$release_directory/Release"
+
+gpg --batch --yes --local-user "$archive_key_fingerprint" --digest-algo SHA256     --detach-sign --output "$release_directory/Release.gpg" "$release_directory/Release"
+
+gpg --batch --verify "$release_directory/Release.gpg" "$release_directory/Release" >/dev/null 2>&1
+gpg --batch --verify "$release_directory/InRelease" >/dev/null 2>&1
+
+printf 'APT repository generated successfully: %s\n' "$repository_root"
