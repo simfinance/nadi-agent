@@ -167,6 +167,8 @@ jobs:
                       "$NADI_APT_SIGNING_FINGERPRINT"
 
             - name: Publish repository to Cloudflare R2
+              env:
+                  CHANNEL: ${{ inputs.channel }}
               shell: bash
               run: |
                   set -euo pipefail
@@ -175,6 +177,6 @@ jobs:
 
                   bash scripts/publish-apt-repository.sh \
                       "$RUNNER_TEMP/nadi-apt-repository/apt" \
-                      "${{ inputs.channel }}" \
+                      "$CHANNEL" \
                       "s3://$R2_BUCKET" \
                       "$endpoint_url"
