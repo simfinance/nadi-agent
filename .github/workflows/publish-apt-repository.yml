@@ -41,28 +41,28 @@ jobs:
               uses: actions/checkout@v4
 
             - name: Validate release input and publishing configuration
+              env:
+                  RELEASE_TAG: ${{ inputs.release_tag }}
+                  CHANNEL: ${{ inputs.channel }}
               shell: bash
               run: |
                   set -euo pipefail
 
-                  release_tag="${{ inputs.release_tag }}"
-                  channel="${{ inputs.channel }}"
-
-                  if ! printf '%s' "$release_tag" | grep -Eq '^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$'; then
-                      printf 'Release tag is malformed.\\n' >&2
+                  if ! printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?([+][0-9A-Za-z.-]+)?$'; then
+                      printf 'Release tag is malformed.\n' >&2
                       exit 1
                   fi
 
-                  case "$channel" in
+                  case "$CHANNEL" in
                       rc)
-                          if ! printf '%s' "$release_tag" | grep -Eq -- '-'; then
-                              printf 'The rc channel requires a prerelease tag.\\n' >&2
+                          if ! printf '%s' "$RELEASE_TAG" | grep -Eq -- '-'; then
+                              printf 'The rc channel requires a prerelease tag.\n' >&2
                               exit 1
                           fi
                           ;;
                       stable)
-                          if printf '%s' "$release_tag" | grep -Eq -- '-'; then
-                              printf 'The stable channel does not accept prerelease tags.\\n' >&2
+                          if printf '%s' "$RELEASE_TAG" | grep -Eq -- '-'; then
+                              printf 'The stable channel does not accept prerelease tags.\n' >&2
                               exit 1
                           fi
                           ;;
@@ -70,7 +70,7 @@ jobs:
 
                   for variable_name in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY R2_ACCOUNT_ID R2_BUCKET NADI_APT_SIGNING_PRIVATE_KEY_B64 NADI_APT_SIGNING_FINGERPRINT; do
                       if [ -z "${!variable_name:-}" ]; then
-                          printf 'Required publishing configuration is missing: %s\\n' "$variable_name" >&2
+                          printf 'Required publishing configuration is missing: %s\n' "$variable_name" >&2
                           exit 1
                       fi
                   done
@@ -83,37 +83,37 @@ jobs:
             - name: Download signed helper packages from the GitHub release
               env:
                   GH_TOKEN: ${{ github.token }}
+                  RELEASE_TAG: ${{ inputs.release_tag }}
+                  CHANNEL: ${{ inputs.channel }}
               shell: bash
               run: |
                   set -euo pipefail
 
-                  release_tag="${{ inputs.release_tag }}"
-                  release_version="${release_tag#v}"
+                  release_version="${RELEASE_TAG#v}"
                   package_directory="$RUNNER_TEMP/nadi-helper-packages"
                   mkdir -p "$package_directory"
 
-                  gh release view "$release_tag" --json isDraft,isPrerelease,tagName > "$RUNNER_TEMP/release.json"
-                  if ! jq -e --arg tag "$release_tag" '.isDraft == false and .tagName == $tag' "$RUNNER_TEMP/release.json" >/dev/null; then
-                      printf 'Release is missing, draft, or has an unexpected tag.\\n' >&2
+                  gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,tagName > "$RUNNER_TEMP/release.json"
+                  if ! jq -e --arg tag "$RELEASE_TAG" '.isDraft == false and .tagName == $tag' "$RUNNER_TEMP/release.json" >/dev/null; then
+                      printf 'Release is missing, draft, or has an unexpected tag.\n' >&2
                       exit 1
                   fi
 
-                  if [ "${{ inputs.channel }}" = "rc" ] && ! jq -e '.isPrerelease == true' "$RUNNER_TEMP/release.json" >/dev/null; then
-                      printf 'RC channel requires a GitHub prerelease.\\n' >&2
+                  if [ "$CHANNEL" = "rc" ] && ! jq -e '.isPrerelease == true' "$RUNNER_TEMP/release.json" >/dev/null; then
+                      printf 'RC channel requires a GitHub prerelease.\n' >&2
                       exit 1
                   fi
 
-                  if [ "${{ inputs.channel }}" = "stable" ] && jq -e '.isPrerelease == true' "$RUNNER_TEMP/release.json" >/dev/null; then
-                      printf 'Stable channel rejects GitHub prereleases.\\n' >&2
+                  if [ "$CHANNEL" = "stable" ] && jq -e '.isPrerelease == true' "$RUNNER_TEMP/release.json" >/dev/null; then
+                      printf 'Stable channel rejects GitHub prereleases.\n' >&2
                       exit 1
                   fi
 
-                  gh release download "$release_tag"                       --pattern "nadi-provision-helper_${release_version}_amd64.deb"                       --pattern "nadi-provision-helper_${release_version}_amd64.deb.sig"                       --pattern "nadi-provision-helper_${release_version}_arm64.deb"                       --pattern "nadi-provision-helper_${release_version}_arm64.deb.sig"                       --dir "$package_directory"
-
-                  test -f "$package_directory/nadi-provision-helper_${release_version}_amd64.deb"
-                  test -f "$package_directory/nadi-provision-helper_${release_version}_amd64.deb.sig"
-                  test -f "$package_directory/nadi-provision-helper_${release_version}_arm64.deb"
-                  test -f "$package_directory/nadi-provision-helper_${release_version}_arm64.deb.sig"
+                  for architecture in amd64 arm64; do
+                      package_name="nadi-provision-helper_${release_version}_${architecture}.deb"
+                      gh release download "$RELEASE_TAG" --pattern "$package_name" --dir "$package_directory"
+                      gh release download "$RELEASE_TAG" --pattern "$package_name.sig" --dir "$package_directory"
+                  done
 
             - name: Import isolated APT archive signing key
               shell: bash
@@ -129,21 +129,28 @@ jobs:
                   actual_fingerprint="$(gpg --homedir "$gpg_home" --batch --with-colons --fingerprint "$NADI_APT_SIGNING_FINGERPRINT" | awk -F: '$1 == "fpr" { print $10; exit }')"
 
                   if [ "$actual_fingerprint" != "$NADI_APT_SIGNING_FINGERPRINT" ]; then
-                      printf 'Imported APT archive key does not match the configured fingerprint.\\n' >&2
+                      printf 'Imported APT archive key does not match the configured fingerprint.\n' >&2
                       exit 1
                   fi
 
                   echo "GNUPGHOME=$gpg_home" >> "$GITHUB_ENV"
 
             - name: Build and sign APT repository
+              env:
+                  RELEASE_TAG: ${{ inputs.release_tag }}
+                  CHANNEL: ${{ inputs.channel }}
               shell: bash
               run: |
                   set -euo pipefail
 
-                  release_version="${{ inputs.release_tag }}"
-                  release_version="${release_version#v}"
+                  release_version="${RELEASE_TAG#v}"
 
-                  scripts/build-apt-repository.sh                       "$RUNNER_TEMP/nadi-helper-packages"                       "$release_version"                       "${{ inputs.channel }}"                       "$RUNNER_TEMP/nadi-apt-repository"                       "$NADI_APT_SIGNING_FINGERPRINT"
+                  bash scripts/build-apt-repository.sh \
+                      "$RUNNER_TEMP/nadi-helper-packages" \
+                      "$release_version" \
+                      "$CHANNEL" \
+                      "$RUNNER_TEMP/nadi-apt-repository" \
+                      "$NADI_APT_SIGNING_FINGERPRINT"
 
             - name: Publish repository to Cloudflare R2
               shell: bash
@@ -152,4 +159,8 @@ jobs:
 
                   endpoint_url="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
 
-                  scripts/publish-apt-repository.sh                       "$RUNNER_TEMP/nadi-apt-repository/apt"                       "${{ inputs.channel }}"                       "s3://$R2_BUCKET"                       "$endpoint_url"
+                  bash scripts/publish-apt-repository.sh \
+                      "$RUNNER_TEMP/nadi-apt-repository/apt" \
+                      "${{ inputs.channel }}" \
+                      "s3://$R2_BUCKET" \
+                      "$endpoint_url"
