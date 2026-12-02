@@ -34,6 +34,14 @@ jobs:
               with:
                   go-version: "1.23.x"
 
+            - name: Check APT repository publisher shell syntax
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  bash -n scripts/build-apt-repository.sh
+                  bash -n scripts/publish-apt-repository.sh
+                  bash -n scripts/verify-helper-package-signature.sh
+
             - name: Check gofmt
               run: |
                   files="$(gofmt -l .)"
