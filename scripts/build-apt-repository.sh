@@ -3,27 +3,21 @@ set -euo pipefail
 
 usage()
 {
-    printf 'Usage: %s <signed-package-directory> <version> <channel> <output-directory> <archive-key-fingerprint>\n' "$0" >&2
+    printf 'Usage: %s <signed-package-directory> <channel> <output-directory> <archive-key-fingerprint>\n' "$0" >&2
 }
 
-if [ "$#" -ne 5 ]; then
+if [ "$#" -ne 4 ]; then
     usage
     exit 2
 fi
 
 package_directory="$1"
-version="$2"
-channel="$3"
-output_directory="$4"
-archive_key_fingerprint="$5"
+channel="$2"
+output_directory="$3"
+archive_key_fingerprint="$4"
 
 if [ ! -d "$package_directory" ] || [ -L "$package_directory" ]; then
     printf 'Package directory must be a regular non-symlink directory.\n' >&2
-    exit 1
-fi
-
-if ! printf '%s' "$version" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?([+][0-9A-Za-z.-]+)?$'; then
-    printf 'Invalid Debian package version.\n' >&2
     exit 1
 fi
 
@@ -66,18 +60,56 @@ repository_root="$output_directory/apt"
 rm -rf "$repository_root"
 install -d -m 0755 "$repository_root/pool/main/n/nadi-provision-helper"
 
-for architecture in amd64 arm64; do
-    package_name="nadi-provision-helper_${version}_${architecture}.deb"
-    package_path="$package_directory/$package_name"
-    signature_path="$package_path.sig"
+declare -A seen_packages
+declare -A seen_versions
+declare -A expected_counts
 
-    if [ ! -f "$package_path" ] || [ -L "$package_path" ]; then
-        printf 'Missing regular package artifact: %s\n' "$package_name" >&2
+expected_counts[amd64]=0
+expected_counts[arm64]=0
+
+shopt -s nullglob
+package_paths=("$package_directory"/nadi-provision-helper_*.deb)
+shopt -u nullglob
+
+if [ "${#package_paths[@]}" -eq 0 ]; then
+    printf 'No helper Debian packages were provided.\n' >&2
+    exit 1
+fi
+
+for package_path in "${package_paths[@]}"; do
+    package_name="$(basename "$package_path")"
+
+    if [[ ! "$package_name" =~ ^nadi-provision-helper_([0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?([+][0-9A-Za-z.-]+)?)_(amd64|arm64)[.]deb$ ]]; then
+        printf 'Unexpected helper package filename: %s\n' "$package_name" >&2
         exit 1
     fi
 
-    if [ ! -f "$signature_path" ] || [ -L "$signature_path" ]; then
-        printf 'Missing regular package signature: %s\n' "$package_name.sig" >&2
+    version="${BASH_REMATCH[1]}"
+    architecture="${BASH_REMATCH[4]}"
+
+    if [ "$channel" = "rc" ] && [[ "$version" != *-* ]]; then
+        printf 'RC repository contains a stable version: %s\n' "$package_name" >&2
+        exit 1
+    fi
+
+    if [ "$channel" = "stable" ] && [[ "$version" == *-* ]]; then
+        printf 'Stable repository contains a prerelease version: %s\n' "$package_name" >&2
+        exit 1
+    fi
+
+    package_key="$version:$architecture"
+    if [ -n "${seen_packages[$package_key]:-}" ]; then
+        printf 'Duplicate package version and architecture: %s\n' "$package_key" >&2
+        exit 1
+    fi
+    seen_packages[$package_key]=1
+    seen_versions[$version]=1
+    expected_counts[$architecture]=$((expected_counts[$architecture] + 1))
+
+    signature_path="$package_path.sig"
+    if [ ! -f "$package_path" ] || [ -L "$package_path" ] ||
+        [ ! -f "$signature_path" ] || [ -L "$signature_path" ]; then
+        printf 'Package and detached signature must be regular non-symlink files: %s\n' "$package_name" >&2
         exit 1
     fi
 
@@ -92,7 +124,7 @@ for architecture in amd64 arm64; do
         [ "$actual_version" != "$version" ] ||
         [ "$actual_architecture" != "$architecture" ] ||
         [ -n "$actual_dependencies" ]; then
-        printf 'Package metadata does not match the expected identity: %s\n' "$package_name" >&2
+        printf 'Package metadata does not match the filename or helper contract: %s\n' "$package_name" >&2
         exit 1
     fi
 
@@ -104,7 +136,7 @@ for architecture in amd64 arm64; do
         exit 1
     fi
 
-    control_directory="$temporary_directory/control-$architecture"
+    control_directory="$temporary_directory/control-$version-$architecture"
     mkdir -p "$control_directory"
     dpkg-deb --control "$package_path" "$control_directory"
 
@@ -116,6 +148,16 @@ for architecture in amd64 arm64; do
     fi
 
     install -m 0644 "$package_path" "$repository_root/pool/main/n/nadi-provision-helper/$package_name"
+done
+
+for version in "${!seen_versions[@]}"; do
+    for architecture in amd64 arm64; do
+        package_key="$version:$architecture"
+        if [ -z "${seen_packages[$package_key]:-}" ]; then
+            printf 'Release version %s is missing its %s package.\n' "$version" "$architecture" >&2
+            exit 1
+        fi
+    done
 done
 
 for architecture in amd64 arm64; do
@@ -151,8 +193,8 @@ for architecture in amd64 arm64; do
     gzip -n -9c "$index_directory/Packages" > "$index_directory/Packages.gz"
 
     package_count="$(grep -c '^Package: nadi-provision-helper$' "$index_directory/Packages" || true)"
-    if [ "$package_count" -ne 1 ]; then
-        printf 'Expected exactly one helper package in %s index.\n' "$architecture" >&2
+    if [ "$package_count" -ne "${expected_counts[$architecture]}" ]; then
+        printf 'APT index package count mismatch for %s.\n' "$architecture" >&2
         exit 1
     fi
 
