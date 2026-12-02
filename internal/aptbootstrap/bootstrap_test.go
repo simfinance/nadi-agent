@@ -3,7 +3,9 @@ package aptbootstrap
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -194,12 +196,15 @@ func TestRunInstallsOnlyTheExactSignedManifestVersion(t *testing.T) {
 		Helper:         helperPath,
 		Runner:         runner,
 		VerifyRelease: func(_ []byte, _ string) (provision.ReleaseManifest, error) {
+			helperDigest := sha256.Sum256([]byte("trusted-helper"))
+
 			return provision.ReleaseManifest{
 				Version: "0.7.6-rc.1",
 				Artifacts: []provision.ReleaseArtifact{
 					{
 						OS:           "linux",
 						Architecture: architecture,
+						SHA256:       hex.EncodeToString(helperDigest[:]),
 					},
 				},
 			}, nil
