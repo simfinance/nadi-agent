@@ -93,7 +93,7 @@ The workflow does not automatically publish when a GitHub Release is created. Th
 The trusted infrastructure bootstrap must provision exactly one source entry for the NADI channel, using the dedicated archive keyring. For RC:
 
 ```text
-deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/nadi-archive-keyring.gpg] https://packages.nadi.pesantrenalirsyad.org/apt rc main
+deb [signed-by=/usr/share/keyrings/nadi-archive-keyring.gpg] https://packages.nadi.pesantrenalirsyad.org/apt rc main
 ```
 
 For stable, use `stable` instead of `rc`. The source file remains root-owned and is not created or edited by Composer or Artisan.
