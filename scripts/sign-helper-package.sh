@@ -60,11 +60,24 @@ fi
 script_directory="$(cd "$(dirname "$0")" && pwd)"
 repository_root="$(cd "$script_directory/.." && pwd)"
 
-release_metadata="$(cd "$repository_root" && go run ./cmd/nadi-release-verifier \
-    "$manifest_path" \
-    "$manifest_signature_path" \
-    "$agent_binary" \
-    "$architecture")"
+if [ -n "${NADI_RELEASE_VERIFIER_BIN:-}" ]; then
+    verifier_bin="$NADI_RELEASE_VERIFIER_BIN"
+    if [ ! -f "$verifier_bin" ] || [ -L "$verifier_bin" ] || [ ! -x "$verifier_bin" ]; then
+        printf 'Configured release verifier must be an executable regular non-symlink file.\n' >&2
+        exit 1
+    fi
+    release_metadata="$("$verifier_bin" \
+        "$manifest_path" \
+        "$manifest_signature_path" \
+        "$agent_binary" \
+        "$architecture")"
+else
+    release_metadata="$(cd "$repository_root" && go run ./cmd/nadi-release-verifier \
+        "$manifest_path" \
+        "$manifest_signature_path" \
+        "$agent_binary" \
+        "$architecture")"
+fi
 
 IFS=$'\t' read -r release_version release_architecture release_filename release_digest <<< "$release_metadata"
 
