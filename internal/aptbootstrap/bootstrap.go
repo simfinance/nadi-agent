@@ -229,7 +229,7 @@ func (b *Bootstrap) Run(ctx context.Context, input io.Reader) (Result, error) {
 		return Result{}, fmt.Errorf("install the exact signed NADI helper package: %w", err)
 	}
 
-	if err := b.verifyInstalledPackage(ctx, manifest.Version, artifact.Architecture, environment); err != nil {
+	if err := b.verifyInstalledPackage(ctx, manifest.Version, artifact, environment); err != nil {
 		return Result{}, err
 	}
 
@@ -505,7 +505,7 @@ func (b *Bootstrap) rejectHelperDowngrade(ctx context.Context, requestedVersion 
 func (b *Bootstrap) verifyInstalledPackage(
 	ctx context.Context,
 	expectedVersion string,
-	expectedArchitecture string,
+	expectedArtifact provision.ReleaseArtifact,
 	environment []string,
 ) error {
 	output, err := b.config.Runner.Run(
@@ -519,7 +519,7 @@ func (b *Bootstrap) verifyInstalledPackage(
 	}
 
 	fields := strings.Split(strings.TrimSpace(string(output)), "\t")
-	if len(fields) != 2 || fields[0] != expectedVersion || fields[1] != expectedArchitecture {
+	if len(fields) != 2 || fields[0] != expectedVersion || fields[1] != expectedArtifact.Architecture {
 		return errors.New("installed NADI helper package version or architecture does not match the signed Agent release")
 	}
 
@@ -534,6 +534,10 @@ func (b *Bootstrap) verifyInstalledPackage(
 
 	if metadata.Mode().Perm() != 0755 {
 		return errors.New("installed NADI helper executable mode must be exactly 0755")
+	}
+
+	if err := provision.VerifyReleaseArtifact(b.config.Helper, expectedArtifact); err != nil {
+		return fmt.Errorf("installed NADI helper bytes do not match the signed Agent release: %w", err)
 	}
 
 	return nil
