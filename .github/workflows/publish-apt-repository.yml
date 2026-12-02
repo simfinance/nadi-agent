@@ -192,54 +192,9 @@ jobs:
                           "$NADI_APT_SIGNING_FINGERPRINT"
                   done
 
-                  pages_root="$RUNNER_TEMP/nadi-pages"
-                  repository_root="$pages_root/apt"
-                  install -d -m 0755 "$repository_root/dists" "$repository_root/pool/main/n/nadi-provision-helper"
-
-                  for channel in rc stable; do
-                      channel_repository="$channel_output_root/$channel/apt"
-
-                      if [ ! -d "$channel_repository/dists/$channel" ]; then
-                          continue
-                      fi
-
-                      cp -a "$channel_repository/dists/$channel" "$repository_root/dists/"
-                      cp -a "$channel_repository/pool/main/n/nadi-provision-helper/." "$repository_root/pool/main/n/nadi-provision-helper/"
-                  done
-
-                  if [ ! -f "$repository_root/dists/rc/InRelease" ] && [ ! -f "$repository_root/dists/stable/InRelease" ]; then
-                      printf 'No signed APT channel was generated.\n' >&2
-                      exit 1
-                  fi
-
-                  cat > "$pages_root/index.html" <<'HTML'
-                  <!doctype html>
-                  <html lang="en">
-                  <head>
-                      <meta charset="utf-8">
-                      <meta name="viewport" content="width=device-width, initial-scale=1">
-                      <title>NADI Agent APT Repository</title>
-                  </head>
-                  <body>
-                      <h1>NADI Agent APT Repository</h1>
-                      <p>This site serves signed NADI provisioning helper packages.</p>
-                      <ul>
-                          <li><a href="./apt/dists/rc/">Release Candidate channel</a></li>
-                          <li><a href="./apt/dists/stable/">Stable channel</a></li>
-                      </ul>
-                  </body>
-                  </html>
-                  HTML
-
-                  touch "$pages_root/.nojekyll"
-
-                  site_size_bytes="$(du -sb "$pages_root" | awk '{print $1}')"
-                  if [ "$site_size_bytes" -gt 900000000 ]; then
-                      printf 'Generated GitHub Pages site exceeds the 900 MB safety budget: %s bytes.\n' "$site_size_bytes" >&2
-                      exit 1
-                  fi
-
-                  printf 'Generated GitHub Pages site size: %s bytes.\n' "$site_size_bytes"
+                  bash scripts/publish-apt-repository.sh \
+                      "$channel_output_root" \
+                      "$RUNNER_TEMP/nadi-pages"
 
             - name: Upload GitHub Pages artifact
               uses: actions/upload-pages-artifact@v3
