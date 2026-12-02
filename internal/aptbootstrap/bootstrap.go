@@ -643,6 +643,7 @@ type limitedBuffer struct {
 }
 
 func (buffer *limitedBuffer) Write(content []byte) (int, error) {
+	originalLength := len(content)
 	remaining := maximumCommandOutput - len(buffer.content)
 	if remaining > 0 {
 		if len(content) > remaining {
@@ -651,7 +652,7 @@ func (buffer *limitedBuffer) Write(content []byte) (int, error) {
 		buffer.content = append(buffer.content, content...)
 	}
 
-	return len(content), nil
+	return originalLength, nil
 }
 
 func (buffer *limitedBuffer) Bytes() []byte {
