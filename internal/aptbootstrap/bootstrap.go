@@ -188,7 +188,7 @@ func (b *Bootstrap) Run(ctx context.Context, input io.Reader) (Result, error) {
 		return Result{}, err
 	}
 
-	if err := b.rejectHelperDowngrade(ctx, manifest.Version); err != nil {
+	if err := b.rejectHelperDowngrade(ctx, manifest.Version, artifact.Architecture); err != nil {
 		return Result{}, err
 	}
 
@@ -450,7 +450,7 @@ func (b *Bootstrap) ensureAPTListsDirectory() error {
 	return nil
 }
 
-func (b *Bootstrap) rejectHelperDowngrade(ctx context.Context, requestedVersion string) error {
+func (b *Bootstrap) rejectHelperDowngrade(ctx context.Context, requestedVersion string, requestedArchitecture string) error {
 	environment := []string{
 		"PATH=/usr/bin:/bin",
 		"LANG=C",
@@ -460,7 +460,7 @@ func (b *Bootstrap) rejectHelperDowngrade(ctx context.Context, requestedVersion 
 	output, err := b.config.Runner.Run(
 		ctx,
 		b.config.DpkgQuery,
-		[]string{"-W", "-f=${Version}", packageName},
+		[]string{"-W", "-f=${Version}\\t${Architecture}", packageName},
 		environment,
 	)
 	if err != nil {
@@ -471,9 +471,14 @@ func (b *Bootstrap) rejectHelperDowngrade(ctx context.Context, requestedVersion 
 		return fmt.Errorf("inspect installed NADI helper package version: %w", err)
 	}
 
-	installedVersion := strings.TrimSpace(string(output))
-	if installedVersion == "" {
-		return errors.New("installed NADI helper package returned an empty version")
+	installedMetadata := strings.Split(strings.TrimSpace(string(output)), "\\t")
+	if len(installedMetadata) != 2 || installedMetadata[0] == "" || installedMetadata[1] == "" {
+		return errors.New("installed NADI helper package metadata is malformed")
+	}
+
+	installedVersion := installedMetadata[0]
+	if installedMetadata[1] != requestedArchitecture {
+		return errors.New("installed NADI helper architecture does not match the signed Agent release")
 	}
 
 	output, err = b.config.Runner.Run(
