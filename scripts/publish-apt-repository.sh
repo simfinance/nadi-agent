@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage()
+{
+    printf 'Usage: %s <repository-root> <channel> <s3-destination> <r2-endpoint-url>\n' "$0" >&2
+}
+
+if [ "$#" -ne 4 ]; then
+    usage
+    exit 2
+fi
+
+repository_root="$1"
+channel="$2"
+destination="$3"
+endpoint_url="$4"
+
+if [ ! -d "$repository_root" ] || [ -L "$repository_root" ]; then
+    printf 'Repository root must be a regular non-symlink directory.\n' >&2
+    exit 1
+fi
+
+case "$channel" in
+    rc|stable)
+        ;;
+    *)
+        printf 'Unsupported APT channel: %s\n' "$channel" >&2
+        exit 1
+        ;;
+esac
+
+if ! printf '%s' "$destination" | grep -Eq '^s3://[A-Za-z0-9._/-]+$'; then
+    printf 'Destination must be an S3 bucket URI without query parameters.\n' >&2
+    exit 1
+fi
+
+if ! printf '%s' "$endpoint_url" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]+)?$'; then
+    printf 'R2 endpoint must be an HTTPS origin.\n' >&2
+    exit 1
+fi
+
+for command_name in aws; do
+    if ! command -v "$command_name" >/dev/null 2>&1; then
+        printf 'Required command is unavailable: %s\n' "$command_name" >&2
+        exit 1
+    fi
+done
+
+channel_directory="$repository_root/dists/$channel"
+if [ ! -f "$channel_directory/InRelease" ] ||
+    [ ! -f "$channel_directory/Release" ] ||
+    [ ! -f "$channel_directory/Release.gpg" ]; then
+    printf 'Signed channel metadata is incomplete.\n' >&2
+    exit 1
+fi
+
+aws s3 cp "$repository_root/pool" "$destination/apt/pool"     --recursive     --endpoint-url "$endpoint_url"     --only-show-errors     --cache-control "public, max-age=31536000, immutable"
+
+for architecture in amd64 arm64; do
+    index_directory="$channel_directory/main/binary-$architecture"
+    aws s3 cp "$index_directory" "$destination/apt/dists/$channel/main/binary-$architecture"         --recursive         --endpoint-url "$endpoint_url"         --only-show-errors         --exclude "by-hash/*"         --cache-control "public, max-age=60"
+
+    aws s3 cp "$index_directory/by-hash" "$destination/apt/dists/$channel/main/binary-$architecture/by-hash"         --recursive         --endpoint-url "$endpoint_url"         --only-show-errors         --cache-control "public, max-age=31536000, immutable"
+done
+
+aws s3 cp "$channel_directory/Release" "$destination/apt/dists/$channel/Release"     --endpoint-url "$endpoint_url"     --only-show-errors     --cache-control "public, max-age=60"
+
+aws s3 cp "$channel_directory/Release.gpg" "$destination/apt/dists/$channel/Release.gpg"     --endpoint-url "$endpoint_url"     --only-show-errors     --cache-control "public, max-age=60"
+
+aws s3 cp "$channel_directory/InRelease" "$destination/apt/dists/$channel/InRelease"     --endpoint-url "$endpoint_url"     --only-show-errors     --cache-control "public, max-age=60"
+
+printf 'Published signed APT channel %s to %s/apt\n' "$channel" "$destination"
