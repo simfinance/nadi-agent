@@ -62,7 +62,7 @@ The published GitHub Pages artifact contains:
                 └── nadi-provision-helper/
 ```
 
-Each channel index contains every published helper package version in that channel. The workflow enumerates existing non-draft GitHub Releases for both channels and downloads both architecture packages and detached signatures. Both channels are generated and deployed together so publishing an RC release cannot accidentally remove the stable repository, or vice versa.
+Each channel index contains every published helper package version in that channel. The workflow enumerates existing non-draft GitHub Releases for both channels and includes releases that carry the complete signed helper package set for AMD64 and ARM64. Older releases with no helper package assets are skipped; a partial package set is rejected, and the selected release must contain all four package/signature assets. Both channels are generated and deployed together so publishing an RC release cannot accidentally remove the stable repository, or vice versa.
 
 Package objects are immutable within the generated repository. The build validates each package signature, identity, version, architecture, contents, ownership/mode metadata, absence of dependencies, and absence of maintainer scripts before generating indexes. Previously published package versions remain available as long as their GitHub Release assets remain available.
 
@@ -108,7 +108,7 @@ Before deployment, the workflow:
 
 1. Confirms the selected release exists and belongs to the requested channel.
 2. Enumerates the available non-draft GitHub Releases and refuses to proceed if the listing reaches the API limit.
-3. Downloads both architecture packages and detached signatures for every release in both channels.
+3. Downloads both architecture packages and detached signatures for every release that has the complete helper package set; skips pre-helper releases with no helper assets and rejects incomplete asset sets.
 4. Verifies each package signature against the pinned NADI release public key.
 5. Validates package identity, version, architecture, contents, ownership/mode metadata, absence of dependencies, and absence of maintainer scripts.
 6. Imports the dedicated OpenPGP archive key into an isolated temporary GPG home and verifies its configured fingerprint.
