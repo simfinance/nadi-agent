@@ -23,9 +23,9 @@ type recordedCommand struct {
 }
 
 type fakeRunner struct {
-	calls      []recordedCommand
-	queryCount int
-	version    string
+	calls        []recordedCommand
+	queryCount   int
+	version      string
 	architecture string
 }
 
@@ -276,15 +276,15 @@ func TestRunRejectsNonRootCallerBeforeReadingRequest(t *testing.T) {
 		EffectiveUID: func() int {
 			return 1001
 		},
-		ExpectedUID: 0,
-		SourceList:  "/etc/apt/sources.list.d/nadi.list",
-		Keyring:     "/usr/share/keyrings/nadi-archive-keyring.gpg",
+		ExpectedUID:    0,
+		SourceList:     "/etc/apt/sources.list.d/nadi.list",
+		Keyring:        "/usr/share/keyrings/nadi-archive-keyring.gpg",
 		ListsDirectory: "/var/lib/nadi-apt-bootstrap/lists",
 		CacheDirectory: "/var/cache/nadi-apt-bootstrap",
-		AptGet:      "/usr/bin/apt-get",
-		DpkgQuery:   "/usr/bin/dpkg-query",
-		Dpkg:        "/usr/bin/dpkg",
-		Helper:      "/usr/libexec/nadi/nadi-provision",
+		AptGet:         "/usr/bin/apt-get",
+		DpkgQuery:      "/usr/bin/dpkg-query",
+		Dpkg:           "/usr/bin/dpkg",
+		Helper:         "/usr/libexec/nadi/nadi-provision",
 	})
 	if err != nil {
 		t.Fatalf("create bootstrap: %v", err)
