@@ -30,8 +30,8 @@ case "$channel" in
         ;;
 esac
 
-if ! printf '%s' "$destination" | grep -Eq '^s3://[A-Za-z0-9._/-]+$'; then
-    printf 'Destination must be an S3 bucket URI without query parameters.\n' >&2
+if ! printf '%s' "$destination" | grep -Eq '^s3://[A-Za-z0-9.-]+$'; then
+    printf 'Destination must be an S3 bucket URI without a path or query parameters.\n' >&2
     exit 1
 fi
 
@@ -40,12 +40,10 @@ if ! printf '%s' "$endpoint_url" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]+)?$'
     exit 1
 fi
 
-for command_name in aws; do
-    if ! command -v "$command_name" >/dev/null 2>&1; then
-        printf 'Required command is unavailable: %s\n' "$command_name" >&2
-        exit 1
-    fi
-done
+if ! command -v aws >/dev/null 2>&1; then
+    printf 'Required command is unavailable: aws\n' >&2
+    exit 1
+fi
 
 channel_directory="$repository_root/dists/$channel"
 if [ ! -f "$channel_directory/InRelease" ] ||
@@ -55,19 +53,56 @@ if [ ! -f "$channel_directory/InRelease" ] ||
     exit 1
 fi
 
-aws s3 cp "$repository_root/pool" "$destination/apt/pool"     --recursive     --endpoint-url "$endpoint_url"     --only-show-errors     --cache-control "public, max-age=31536000, immutable"
+bucket_name="${destination#s3://}"
+package_directory="$repository_root/pool/main/n/nadi-provision-helper"
+
+for package_path in "$package_directory"/*.deb; do
+    package_name="$(basename "$package_path")"
+    object_key="apt/pool/main/n/nadi-provision-helper/$package_name"
+
+    if aws s3api head-object --bucket "$bucket_name" --key "$object_key" \
+        --endpoint-url "$endpoint_url" >/dev/null 2>&1; then
+        printf 'Refusing to overwrite immutable package object: %s\n' "$object_key" >&2
+        exit 1
+    fi
+done
+
+aws s3 cp "$repository_root/pool" "$destination/apt/pool" \
+    --recursive \
+    --endpoint-url "$endpoint_url" \
+    --only-show-errors \
+    --cache-control "public, max-age=31536000, immutable"
 
 for architecture in amd64 arm64; do
     index_directory="$channel_directory/main/binary-$architecture"
-    aws s3 cp "$index_directory" "$destination/apt/dists/$channel/main/binary-$architecture"         --recursive         --endpoint-url "$endpoint_url"         --only-show-errors         --exclude "by-hash/*"         --cache-control "public, max-age=60"
 
-    aws s3 cp "$index_directory/by-hash" "$destination/apt/dists/$channel/main/binary-$architecture/by-hash"         --recursive         --endpoint-url "$endpoint_url"         --only-show-errors         --cache-control "public, max-age=31536000, immutable"
+    aws s3 cp "$index_directory" "$destination/apt/dists/$channel/main/binary-$architecture" \
+        --recursive \
+        --endpoint-url "$endpoint_url" \
+        --only-show-errors \
+        --exclude "by-hash/*" \
+        --cache-control "public, max-age=60"
+
+    aws s3 cp "$index_directory/by-hash" "$destination/apt/dists/$channel/main/binary-$architecture/by-hash" \
+        --recursive \
+        --endpoint-url "$endpoint_url" \
+        --only-show-errors \
+        --cache-control "public, max-age=31536000, immutable"
 done
 
-aws s3 cp "$channel_directory/Release" "$destination/apt/dists/$channel/Release"     --endpoint-url "$endpoint_url"     --only-show-errors     --cache-control "public, max-age=60"
+aws s3 cp "$channel_directory/Release" "$destination/apt/dists/$channel/Release" \
+    --endpoint-url "$endpoint_url" \
+    --only-show-errors \
+    --cache-control "public, max-age=60"
 
-aws s3 cp "$channel_directory/Release.gpg" "$destination/apt/dists/$channel/Release.gpg"     --endpoint-url "$endpoint_url"     --only-show-errors     --cache-control "public, max-age=60"
+aws s3 cp "$channel_directory/Release.gpg" "$destination/apt/dists/$channel/Release.gpg" \
+    --endpoint-url "$endpoint_url" \
+    --only-show-errors \
+    --cache-control "public, max-age=60"
 
-aws s3 cp "$channel_directory/InRelease" "$destination/apt/dists/$channel/InRelease"     --endpoint-url "$endpoint_url"     --only-show-errors     --cache-control "public, max-age=60"
+aws s3 cp "$channel_directory/InRelease" "$destination/apt/dists/$channel/InRelease" \
+    --endpoint-url "$endpoint_url" \
+    --only-show-errors \
+    --cache-control "public, max-age=60"
 
 printf 'Published signed APT channel %s to %s/apt\n' "$channel" "$destination"
