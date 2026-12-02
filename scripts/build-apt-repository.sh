@@ -129,8 +129,32 @@ for package_path in "${package_paths[@]}"; do
     fi
 
     dpkg-deb --contents "$package_path" > "$temporary_directory/package-contents.txt"
-    if [ "$(wc -l < "$temporary_directory/package-contents.txt" | tr -d ' ')" -ne 1 ] ||
-        ! grep -Eq '^-rwxr-xr-x root/root[[:space:]]+[0-9]+[[:space:]]+[.]/usr/libexec/nadi/nadi-provision$' "$temporary_directory/package-contents.txt"; then
+    if ! awk '
+        {
+            path = $NF
+
+            if ($1 == "drwxr-xr-x" && $2 == "root/root") {
+                if (path == "./" || path == "./usr/" || path == "./usr/libexec/" || path == "./usr/libexec/nadi/") {
+                    next
+                }
+
+                invalid = 1
+                next
+            }
+
+            if ($1 == "-rwxr-xr-x" && $2 == "root/root" && path == "./usr/libexec/nadi/nadi-provision") {
+                file_count++
+                next
+            }
+
+            invalid = 1
+        }
+        END {
+            if (invalid || file_count != 1) {
+                exit 1
+            }
+        }
+    ' "$temporary_directory/package-contents.txt"; then
         printf 'Package contains unexpected files or helper metadata: %s\n' "$package_name" >&2
         cat "$temporary_directory/package-contents.txt" >&2
         exit 1
