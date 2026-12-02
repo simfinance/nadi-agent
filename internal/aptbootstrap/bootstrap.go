@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"net/url"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -23,6 +24,7 @@ const (
 	maximumRequestBytes    = 2 << 20
 	maximumSourceBytes     = 16 << 10
 	maximumKeyringBytes    = 1 << 20
+	maximumCommandOutput   = 64 << 10
 
 	packageName     = "nadi-provision-helper"
 	helperPath      = "/usr/libexec/nadi/nadi-provision"
@@ -32,6 +34,7 @@ const (
 	sourceListPath  = "/etc/apt/sources.list.d/nadi.list"
 	keyringPath     = "/usr/share/keyrings/nadi-archive-keyring.gpg"
 	listsRoot       = "/var/lib/nadi-apt-bootstrap/lists"
+	cacheRoot       = "/var/cache/nadi-apt-bootstrap"
 	aptRequestFlag  = "--request-stdin"
 )
 
@@ -64,12 +67,15 @@ func (commandRunner) Run(
 	command := exec.CommandContext(ctx, path, args...)
 	command.Env = environment
 
-	output, err := command.CombinedOutput()
-	if err != nil {
-		return output, fmt.Errorf("%s failed: %w", filepath.Base(path), err)
+	output := &limitedBuffer{}
+	command.Stdout = output
+	command.Stderr = output
+
+	if err := command.Run(); err != nil {
+		return output.Bytes(), fmt.Errorf("%s failed: %w: %s", filepath.Base(path), err, output.String())
 	}
 
-	return output, nil
+	return output.Bytes(), nil
 }
 
 type Config struct {
@@ -79,6 +85,7 @@ type Config struct {
 	SourceList    string
 	Keyring       string
 	ListsDirectory string
+	CacheDirectory string
 	AptGet        string
 	DpkgQuery     string
 	Dpkg          string
@@ -99,6 +106,7 @@ func DefaultConfig() Config {
 		SourceList:     sourceListPath,
 		Keyring:        keyringPath,
 		ListsDirectory: listsRoot,
+		CacheDirectory: cacheRoot,
 		AptGet:         aptGetPath,
 		DpkgQuery:      dpkgQueryPath,
 		Dpkg:           dpkgPath,
@@ -125,6 +133,7 @@ func New(config Config) (*Bootstrap, error) {
 		"APT source list": config.SourceList,
 		"APT keyring":     config.Keyring,
 		"APT lists path":  config.ListsDirectory,
+		"APT cache path":  config.CacheDirectory,
 		"APT executable":  config.AptGet,
 		"dpkg-query":      config.DpkgQuery,
 		"dpkg executable": config.Dpkg,
@@ -195,6 +204,8 @@ func (b *Bootstrap) Run(ctx context.Context, input io.Reader) (Result, error) {
 		"-o", "Dir::Etc::preferences=/dev/null",
 		"-o", "Dir::Etc::preferencesparts=-",
 		"-o", "Dir::State::lists=" + b.config.ListsDirectory,
+		"-o", "Dir::Cache::pkgcache=" + filepath.Join(b.config.CacheDirectory, "pkgcache.bin"),
+		"-o", "Dir::Cache::srcpkgcache=" + filepath.Join(b.config.CacheDirectory, "srcpkgcache.bin"),
 	}
 
 	updateArgs := append(append([]string{}, aptOptions...), "update")
@@ -387,8 +398,9 @@ func (b *Bootstrap) validateAPTTrustConfiguration() error {
 			return errors.New("NADI APT source must use the dedicated NADI Signed-By keyring")
 		}
 
-		if !strings.HasPrefix(fields[2], "https://") || fields[3] == "" || fields[4] != "main" {
-			return errors.New("NADI APT source must use one HTTPS main component repository")
+		repositoryURL, err := url.ParseRequestURI(fields[2])
+		if err != nil || repositoryURL.Scheme != "https" || repositoryURL.Host == "" || repositoryURL.User != nil || repositoryURL.RawQuery != "" || repositoryURL.Fragment != "" || fields[3] == "" || fields[4] != "main" {
+			return errors.New("NADI APT source must use one credential-free HTTPS main component repository")
 		}
 
 		activeLines++
@@ -409,6 +421,10 @@ func (b *Bootstrap) ensureAPTListsDirectory() error {
 	partialDirectory := filepath.Join(b.config.ListsDirectory, "partial")
 	if err := ensureRootOwnedDirectory(partialDirectory, b.config.ExpectedUID); err != nil {
 		return fmt.Errorf("prepare isolated NADI APT partial directory: %w", err)
+	}
+
+	if err := ensureRootOwnedDirectory(b.config.CacheDirectory, b.config.ExpectedUID); err != nil {
+		return fmt.Errorf("prepare isolated NADI APT cache directory: %w", err)
 	}
 
 	return nil
@@ -620,6 +636,30 @@ func ensureRootOwnedDirectory(path string, expectedUID uint32) error {
 	}
 
 	return nil
+}
+
+type limitedBuffer struct {
+	content []byte
+}
+
+func (buffer *limitedBuffer) Write(content []byte) (int, error) {
+	remaining := maximumCommandOutput - len(buffer.content)
+	if remaining > 0 {
+		if len(content) > remaining {
+			content = content[:remaining]
+		}
+		buffer.content = append(buffer.content, content...)
+	}
+
+	return len(content), nil
+}
+
+func (buffer *limitedBuffer) Bytes() []byte {
+	return append([]byte(nil), buffer.content...)
+}
+
+func (buffer *limitedBuffer) String() string {
+	return string(buffer.content)
 }
 
 func isTrustedOwner(actualUID uint32, expectedUID uint32) bool {
