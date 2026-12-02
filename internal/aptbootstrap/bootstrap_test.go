@@ -264,6 +264,7 @@ func TestRunRejectsNonRootCallerBeforeReadingRequest(t *testing.T) {
 		SourceList:  "/etc/apt/sources.list.d/nadi.list",
 		Keyring:     "/usr/share/keyrings/nadi-archive-keyring.gpg",
 		ListsDirectory: "/var/lib/nadi-apt-bootstrap/lists",
+		CacheDirectory: "/var/cache/nadi-apt-bootstrap",
 		AptGet:      "/usr/bin/apt-get",
 		DpkgQuery:   "/usr/bin/dpkg-query",
 		Dpkg:        "/usr/bin/dpkg",
