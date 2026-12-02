@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"syscall"
 
@@ -75,6 +74,7 @@ func (commandRunner) Run(
 
 type Config struct {
 	EffectiveUID  func() int
+	VerifyRelease func([]byte, string) (provision.ReleaseManifest, error)
 	ExpectedUID   uint32
 	SourceList    string
 	Keyring       string
@@ -104,6 +104,7 @@ func DefaultConfig() Config {
 		Dpkg:           dpkgPath,
 		Helper:         helperPath,
 		Runner:         commandRunner{},
+		VerifyRelease:  provision.VerifySignedRelease,
 	}
 }
 
@@ -114,6 +115,10 @@ func New(config Config) (*Bootstrap, error) {
 
 	if config.Runner == nil {
 		config.Runner = commandRunner{}
+	}
+
+	if config.VerifyRelease == nil {
+		config.VerifyRelease = provision.VerifySignedRelease
 	}
 
 	for name, path := range map[string]string{
@@ -148,9 +153,13 @@ func (b *Bootstrap) Run(ctx context.Context, input io.Reader) (Result, error) {
 		return Result{}, errors.New("signed release manifest payload is invalid")
 	}
 
-	manifest, err := provision.VerifySignedRelease(manifestJSON, request.SignatureBase64)
+	manifest, err := b.config.VerifyRelease(manifestJSON, request.SignatureBase64)
 	if err != nil {
 		return Result{}, fmt.Errorf("verify signed Central release manifest: %w", err)
+	}
+
+	if !ValidatePackageVersion(manifest.Version) {
+		return Result{}, errors.New("verified release version is not a safe Debian package version")
 	}
 
 	artifact, err := provision.SelectReleaseArtifact(manifest, runtime.GOARCH)
@@ -347,8 +356,14 @@ func (b *Bootstrap) validateAPTTrustConfiguration() error {
 		return fmt.Errorf("NADI APT archive keyring is not trusted: %w", err)
 	}
 
-	if err := validateTrustedExecutable(b.config.AptGet, b.config.ExpectedUID); err != nil {
-		return fmt.Errorf("APT executable is not trusted: %w", err)
+	for label, path := range map[string]string{
+		"APT executable": b.config.AptGet,
+		"dpkg-query":     b.config.DpkgQuery,
+		"dpkg executable": b.config.Dpkg,
+	} {
+		if err := validateTrustedExecutable(path, b.config.ExpectedUID); err != nil {
+			return fmt.Errorf("%s is not trusted: %w", label, err)
+		}
 	}
 
 	source, err := os.ReadFile(b.config.SourceList)
@@ -413,7 +428,11 @@ func (b *Bootstrap) rejectHelperDowngrade(ctx context.Context, requestedVersion 
 		environment,
 	)
 	if err != nil {
-		return nil
+		if isExitCode(err, 1) {
+			return nil
+		}
+
+		return fmt.Errorf("inspect installed NADI helper package version: %w", err)
 	}
 
 	installedVersion := strings.TrimSpace(string(output))
@@ -433,6 +452,10 @@ func (b *Bootstrap) rejectHelperDowngrade(ctx context.Context, requestedVersion 
 			installedVersion,
 			requestedVersion,
 		)
+	}
+
+	if !isExitCode(err, 1) {
+		return fmt.Errorf("compare installed and requested NADI helper versions: %w", err)
 	}
 
 	return nil
@@ -616,11 +639,7 @@ func ValidatePackageVersion(version string) bool {
 	return version[0] >= '0' && version[0] <= '9'
 }
 
-func ParseEffectiveUID(value string) (int, error) {
-	uid, err := strconv.Atoi(value)
-	if err != nil || uid < 0 {
-		return 0, errors.New("effective UID is invalid")
-	}
-
-	return uid, nil
+func isExitCode(err error, expected int) bool {
+	var exitError *exec.ExitError
+	return errors.As(err, &exitError) && exitError.ExitCode() == expected
 }
