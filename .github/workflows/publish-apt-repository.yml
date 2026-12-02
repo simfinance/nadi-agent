@@ -1,0 +1,155 @@
+name: Publish signed NADI APT repository
+
+on:
+    workflow_dispatch:
+        inputs:
+            release_tag:
+                description: Existing signed GitHub release tag (for example v0.7.6-rc.1)
+                required: true
+                type: string
+            channel:
+                description: Destination APT channel
+                required: true
+                type: choice
+                options:
+                    - rc
+                    - stable
+
+permissions:
+    contents: read
+
+concurrency:
+    group: nadi-apt-publish-${{ inputs.channel }}
+    cancel-in-progress: false
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        environment: nadi-package-publishing
+        permissions:
+            contents: read
+        env:
+            AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+            AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+            AWS_DEFAULT_REGION: auto
+            R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+            R2_BUCKET: ${{ vars.R2_BUCKET }}
+            NADI_APT_SIGNING_PRIVATE_KEY_B64: ${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
+            NADI_APT_SIGNING_FINGERPRINT: ${{ vars.NADI_APT_SIGNING_FINGERPRINT }}
+        steps:
+            - name: Check out publisher code
+              uses: actions/checkout@v4
+
+            - name: Validate release input and publishing configuration
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  release_tag="${{ inputs.release_tag }}"
+                  channel="${{ inputs.channel }}"
+
+                  if ! printf '%s' "$release_tag" | grep -Eq '^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$'; then
+                      printf 'Release tag is malformed.\\n' >&2
+                      exit 1
+                  fi
+
+                  case "$channel" in
+                      rc)
+                          if ! printf '%s' "$release_tag" | grep -Eq -- '-'; then
+                              printf 'The rc channel requires a prerelease tag.\\n' >&2
+                              exit 1
+                          fi
+                          ;;
+                      stable)
+                          if printf '%s' "$release_tag" | grep -Eq -- '-'; then
+                              printf 'The stable channel does not accept prerelease tags.\\n' >&2
+                              exit 1
+                          fi
+                          ;;
+                  esac
+
+                  for variable_name in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY R2_ACCOUNT_ID R2_BUCKET NADI_APT_SIGNING_PRIVATE_KEY_B64 NADI_APT_SIGNING_FINGERPRINT; do
+                      if [ -z "${!variable_name:-}" ]; then
+                          printf 'Required publishing configuration is missing: %s\\n' "$variable_name" >&2
+                          exit 1
+                      fi
+                  done
+
+            - name: Install repository tooling
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install --yes --no-install-recommends apt-utils gnupg awscli
+
+            - name: Download signed helper packages from the GitHub release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  release_tag="${{ inputs.release_tag }}"
+                  release_version="${release_tag#v}"
+                  package_directory="$RUNNER_TEMP/nadi-helper-packages"
+                  mkdir -p "$package_directory"
+
+                  gh release view "$release_tag" --json isDraft,isPrerelease,tagName > "$RUNNER_TEMP/release.json"
+                  if ! jq -e --arg tag "$release_tag" '.isDraft == false and .tagName == $tag' "$RUNNER_TEMP/release.json" >/dev/null; then
+                      printf 'Release is missing, draft, or has an unexpected tag.\\n' >&2
+                      exit 1
+                  fi
+
+                  if [ "${{ inputs.channel }}" = "rc" ] && ! jq -e '.isPrerelease == true' "$RUNNER_TEMP/release.json" >/dev/null; then
+                      printf 'RC channel requires a GitHub prerelease.\\n' >&2
+                      exit 1
+                  fi
+
+                  if [ "${{ inputs.channel }}" = "stable" ] && jq -e '.isPrerelease == true' "$RUNNER_TEMP/release.json" >/dev/null; then
+                      printf 'Stable channel rejects GitHub prereleases.\\n' >&2
+                      exit 1
+                  fi
+
+                  gh release download "$release_tag"                       --pattern "nadi-provision-helper_${release_version}_amd64.deb"                       --pattern "nadi-provision-helper_${release_version}_amd64.deb.sig"                       --pattern "nadi-provision-helper_${release_version}_arm64.deb"                       --pattern "nadi-provision-helper_${release_version}_arm64.deb.sig"                       --dir "$package_directory"
+
+                  test -f "$package_directory/nadi-provision-helper_${release_version}_amd64.deb"
+                  test -f "$package_directory/nadi-provision-helper_${release_version}_amd64.deb.sig"
+                  test -f "$package_directory/nadi-provision-helper_${release_version}_arm64.deb"
+                  test -f "$package_directory/nadi-provision-helper_${release_version}_arm64.deb.sig"
+
+            - name: Import isolated APT archive signing key
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  gpg_home="$RUNNER_TEMP/nadi-apt-gnupg"
+                  install -d -m 0700 "$gpg_home"
+                  printf '%s' "$NADI_APT_SIGNING_PRIVATE_KEY_B64" | base64 --decode > "$RUNNER_TEMP/nadi-apt-signing-private.asc"
+                  chmod 0600 "$RUNNER_TEMP/nadi-apt-signing-private.asc"
+
+                  gpg --homedir "$gpg_home" --batch --import "$RUNNER_TEMP/nadi-apt-signing-private.asc"
+                  actual_fingerprint="$(gpg --homedir "$gpg_home" --batch --with-colons --fingerprint "$NADI_APT_SIGNING_FINGERPRINT" | awk -F: '$1 == "fpr" { print $10; exit }')"
+
+                  if [ "$actual_fingerprint" != "$NADI_APT_SIGNING_FINGERPRINT" ]; then
+                      printf 'Imported APT archive key does not match the configured fingerprint.\\n' >&2
+                      exit 1
+                  fi
+
+                  echo "GNUPGHOME=$gpg_home" >> "$GITHUB_ENV"
+
+            - name: Build and sign APT repository
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  release_version="${{ inputs.release_tag }}"
+                  release_version="${release_version#v}"
+
+                  scripts/build-apt-repository.sh                       "$RUNNER_TEMP/nadi-helper-packages"                       "$release_version"                       "${{ inputs.channel }}"                       "$RUNNER_TEMP/nadi-apt-repository"                       "$NADI_APT_SIGNING_FINGERPRINT"
+
+            - name: Publish repository to Cloudflare R2
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  endpoint_url="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+
+                  scripts/publish-apt-repository.sh                       "$RUNNER_TEMP/nadi-apt-repository/apt"                       "${{ inputs.channel }}"                       "s3://$R2_BUCKET"                       "$endpoint_url"
