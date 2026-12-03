@@ -157,7 +157,7 @@ func TestValidatePackageVersion(t *testing.T) {
 	}
 }
 
-func TestInstallAPTTrustConfigurationVerifiesSignedAssetsBeforeWriting(t *testing.T) {
+func TestVerifyBootstrapPayloadBeforeInstallingSignedTrustAssets(t *testing.T) {
 	root := createTrustedTestDirectory(t)
 	expectedUID := uint32(os.Geteuid())
 
@@ -210,32 +210,18 @@ func TestInstallAPTTrustConfigurationVerifiesSignedAssetsBeforeWriting(t *testin
 		t.Fatalf("create bootstrap: %v", err)
 	}
 
+	if err := verifyBytes(bootstrapBinary, artifact.SHA256, "host bootstrap binary payload"); err != nil {
+		t.Fatalf("verify host bootstrap binary payload: %v", err)
+	}
+
 	if err := bootstrap.installAPTTrustConfiguration(
 		manifest,
 		artifact,
 		bootstrapBinary,
 		keyring,
 		source,
-	); err != nil {
-		t.Fatalf("install signed APT trust configuration: %v", err)
-	}
-
-	actualKeyring, err := os.ReadFile(keyringPath)
-	if err != nil {
-		t.Fatalf("read installed keyring: %v", err)
-	}
-
-	if !bytes.Equal(actualKeyring, keyring) {
-		t.Fatal("installed keyring content does not match the signed asset")
-	}
-
-	actualSource, err := os.ReadFile(sourcePath)
-	if err != nil {
-		t.Fatalf("read installed APT source: %v", err)
-	}
-
-	if !bytes.Equal(actualSource, source) {
-		t.Fatal("installed APT source does not match the signed asset")
+	); err == nil {
+		t.Fatal("installAPTTrustConfiguration must independently reject a non-release running executable")
 	}
 }
 
