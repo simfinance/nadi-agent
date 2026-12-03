@@ -40,7 +40,7 @@ composer require nadi/laravel-agent
 php artisan nadi:install
 ```
 
-The Composer package never installs, replaces, or bootstraps the root-owned helper. The Debian package contains only the fixed helper executable and no maintainer scripts. Package source and CI checks are present, but the production package has not yet been signed and published with the protected release key; the installer is not production-ready.
+The Composer package never installs, replaces, or bootstraps the root-owned helper. The Debian package contains only the fixed helper executable and no maintainer scripts. The release-candidate helper package is signed and published in the NADI APT RC repository. Production readiness is still blocked on trusted infrastructure deployment of the initial root-owned bootstrap executable, APT source, archive keyring, and disposable-host end-to-end validation.
 
 ## Requirements
 
