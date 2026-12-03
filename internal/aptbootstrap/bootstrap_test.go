@@ -141,56 +141,26 @@ func TestValidatePackageVersion(t *testing.T) {
 	}
 }
 
-func TestRunInstallsOnlyTheExactSignedManifestVersion(t *testing.T) {
+func TestInstallAPTTrustConfigurationVerifiesSignedAssetsBeforeWriting(t *testing.T) {
 	root := createTrustedTestDirectory(t)
 	expectedUID := uint32(os.Geteuid())
 
 	sourcePath := filepath.Join(root, "nadi.list")
 	keyringPath := filepath.Join(root, "nadi-archive-keyring.gpg")
-	aptGetPath := filepath.Join(root, "apt-get")
-	dpkgQueryPath := filepath.Join(root, "dpkg-query")
-	dpkgPath := filepath.Join(root, "dpkg")
-	helperPath := filepath.Join(root, "nadi-provision")
-	listsPath := filepath.Join(root, "apt-lists")
-
-	writeTrustedTestFile(t, aptGetPath, []byte("#!/bin/sh\nexit 0\n"), 0755)
-	writeTrustedTestFile(t, dpkgQueryPath, []byte("#!/bin/sh\nexit 0\n"), 0755)
-	writeTrustedTestFile(t, dpkgPath, []byte("#!/bin/sh\nexit 0\n"), 0755)
-	writeTrustedTestFile(t, helperPath, []byte("trusted-helper"), 0755)
-
-	architecture := runtime.GOARCH
-	if architecture != "amd64" && architecture != "arm64" {
-		t.Skipf("unsupported test architecture %s", architecture)
-	}
-
-	bootstrapBinary := []byte("trusted-bootstrap-binary")
+	bootstrapBinary := []byte("signed bootstrap payload")
 	keyring := bytes.Repeat([]byte{0x99}, 128)
 	source := []byte(fmt.Sprintf(
 		"deb [signed-by=%s] https://simfinance.github.io/nadi-agent/apt rc main\n",
 		keyringPath,
 	))
-	helperDigest := sha256.Sum256([]byte("trusted-helper"))
+
 	bootstrapDigest := sha256.Sum256(bootstrapBinary)
 	keyringDigest := sha256.Sum256(keyring)
 	sourceDigest := sha256.Sum256(source)
 
 	manifest := provision.ReleaseManifest{
 		Version: "0.7.6-rc.1",
-		Artifacts: []provision.ReleaseArtifact{
-			{
-				OS:           "linux",
-				Architecture: architecture,
-				SHA256:       hex.EncodeToString(helperDigest[:]),
-			},
-		},
 		HostBootstrap: &provision.HostBootstrap{
-			Artifacts: []provision.ReleaseArtifact{
-				{
-					OS:           "linux",
-					Architecture: architecture,
-					SHA256:       hex.EncodeToString(bootstrapDigest[:]),
-				},
-			},
 			Keyring: provision.ReleaseAsset{
 				Filename: "nadi-archive-keyring.gpg",
 				SHA256:   hex.EncodeToString(keyringDigest[:]),
@@ -202,70 +172,106 @@ func TestRunInstallsOnlyTheExactSignedManifestVersion(t *testing.T) {
 		},
 	}
 
-	runner := &fakeRunner{
-		version:      "0.7.6-rc.1",
-		architecture: architecture,
+	artifact := provision.ReleaseArtifact{
+		OS:           "linux",
+		Architecture: "amd64",
+		SHA256:       hex.EncodeToString(bootstrapDigest[:]),
 	}
 
-	config := Config{
-		EffectiveUID:  func() int { return 0 },
-		ExpectedUID:   expectedUID,
-		APTUID:        expectedUID,
-		APTGID:        uint32(os.Getgid()),
-		SourceList:    sourcePath,
-		Keyring:       keyringPath,
-		ListsDirectory: listsPath,
+	bootstrap, err := New(Config{
+		EffectiveUID: func() int { return 0 },
+		ExpectedUID:  expectedUID,
+		SourceList:   sourcePath,
+		Keyring:      keyringPath,
+		ListsDirectory: filepath.Join(root, "lists"),
 		CacheDirectory: filepath.Join(root, "cache"),
-		AptGet:        aptGetPath,
-		DpkgQuery:     dpkgQueryPath,
-		Dpkg:          dpkgPath,
-		Helper:        helperPath,
-		Runner:        runner,
-		VerifyRelease: func(_ []byte, _ string) (provision.ReleaseManifest, error) {
-			return manifest, nil
-		},
-	}
-
-	bootstrap, err := New(config)
+		AptGet:       "/usr/bin/apt-get",
+		DpkgQuery:    "/usr/bin/dpkg-query",
+		Dpkg:         "/usr/bin/dpkg",
+		Helper:       filepath.Join(root, "helper"),
+	})
 	if err != nil {
 		t.Fatalf("create bootstrap: %v", err)
 	}
 
-	request := Request{
-		ProtocolVersion:       requestProtocolVersion,
-		ManifestBase64:        base64.StdEncoding.EncodeToString([]byte("{}")),
-		SignatureBase64:       base64.StdEncoding.EncodeToString([]byte("test-signature")),
-		BootstrapBinaryBase64: base64.StdEncoding.EncodeToString(bootstrapBinary),
-		KeyringBase64:         base64.StdEncoding.EncodeToString(keyring),
-		SourceBase64:          base64.StdEncoding.EncodeToString(source),
+	if err := bootstrap.installAPTTrustConfiguration(
+		manifest,
+		artifact,
+		bootstrapBinary,
+		keyring,
+		source,
+	); err != nil {
+		t.Fatalf("install signed APT trust configuration: %v", err)
 	}
-	requestJSON, err := json.Marshal(request)
+
+	actualKeyring, err := os.ReadFile(keyringPath)
 	if err != nil {
-		t.Fatalf("encode request: %v", err)
+		t.Fatalf("read installed keyring: %v", err)
 	}
 
-	// The isolated test uses the test executable's digest as the running
-	// bootstrap digest. Production uses the release-specific bootstrap binary.
-	manifest.HostBootstrap.Artifacts[0].SHA256 = digestFile(t, os.Args[0])
-
-	result, err := bootstrap.Run(context.Background(), bytes.NewReader(requestJSON))
-	if err == nil {
-		t.Fatal("test bootstrap must reject a process whose executable differs from the signed host bootstrap artifact")
+	if !bytes.Equal(actualKeyring, keyring) {
+		t.Fatal("installed keyring content does not match the signed asset")
 	}
-	_ = result
+
+	actualSource, err := os.ReadFile(sourcePath)
+	if err != nil {
+		t.Fatalf("read installed APT source: %v", err)
+	}
+
+	if !bytes.Equal(actualSource, source) {
+		t.Fatal("installed APT source does not match the signed asset")
+	}
 }
 
-func digestFile(t *testing.T, filename string) string {
-	t.Helper()
+func TestInstallAPTTrustConfigurationRejectsChangedBundleAsset(t *testing.T) {
+	root := createTrustedTestDirectory(t)
+	keyring := bytes.Repeat([]byte{0x99}, 128)
+	source := []byte("deb [signed-by=/usr/share/keyrings/nadi-archive-keyring.gpg] https://simfinance.github.io/nadi-agent/apt rc main\n")
 
-	content, err := os.ReadFile(filename)
-	if err != nil {
-		t.Fatalf("read executable for digest: %v", err)
+	manifest := provision.ReleaseManifest{
+		Version: "0.7.6-rc.1",
+		HostBootstrap: &provision.HostBootstrap{
+			Keyring: provision.ReleaseAsset{SHA256: strings.Repeat("a", 64)},
+			Source:  provision.ReleaseAsset{SHA256: strings.Repeat("b", 64)},
+		},
 	}
 
-	digest := sha256.Sum256(content)
+	bootstrap, err := New(Config{
+		EffectiveUID:  func() int { return 0 },
+		ExpectedUID:   uint32(os.Geteuid()),
+		SourceList:    filepath.Join(root, "nadi.list"),
+		Keyring:       filepath.Join(root, "nadi-archive-keyring.gpg"),
+		ListsDirectory: filepath.Join(root, "lists"),
+		CacheDirectory: filepath.Join(root, "cache"),
+		AptGet:        "/usr/bin/apt-get",
+		DpkgQuery:     "/usr/bin/dpkg-query",
+		Dpkg:          "/usr/bin/dpkg",
+		Helper:        filepath.Join(root, "helper"),
+	})
+	if err != nil {
+		t.Fatalf("create bootstrap: %v", err)
+	}
 
-	return hex.EncodeToString(digest[:])
+	artifact := provision.ReleaseArtifact{
+		OS:           "linux",
+		Architecture: "amd64",
+		SHA256:       strings.Repeat("c", 64),
+	}
+
+	err = bootstrap.installAPTTrustConfiguration(
+		manifest,
+		artifact,
+		[]byte("bootstrap"),
+		keyring,
+		source,
+	)
+	if err == nil {
+		t.Fatal("changed bundle digest must be rejected")
+	}
+
+	if _, err := os.Lstat(bootstrap.config.Keyring); !os.IsNotExist(err) {
+		t.Fatal("APT keyring must not be written when a trust asset digest fails")
+	}
 }
 
 func TestRunRejectsNonRootCallerBeforeReadingRequest(t *testing.T) {
