@@ -1,6 +1,6 @@
 # Trusted Provisioning Helper Bootstrap Boundary
 
-Status: The fixed APT bootstrap executable and its unit tests are implemented in this branch. The signed NADI APT repository, infrastructure deployment of the bootstrap executable, exact sudoers rollout, and disposable-host integration remain release gates.
+Status: The fixed APT bootstrap executable and its unit tests are implemented in this branch. The signed release-candidate NADI APT repository and helper packages are published. Infrastructure deployment of the initial root-owned bootstrap executable, APT source, and archive keyring, plus disposable-host integration, remain production release gates.
 
 ## Fixed executable contracts
 
@@ -146,7 +146,7 @@ Production release remains blocked until:
 - the dedicated OpenPGP archive key is generated, protected, and distributed through infrastructure;
 - signed `InRelease` metadata and exact-version helper packages are independently verified;
 - the root-owned bootstrap executable is deployed through the trusted host-management channel;
-- the exact sudoers rules are deployed and validated with `visudo -cf`;
+- ordinary host-approved sudo access is verified on the deployment account, or optional restricted-account sudoers rules are deployed and validated with `visudo -cf`;
 - disposable Ubuntu host tests verify APT isolation, exact-version installation, helper digest verification, root/non-root boundaries, and systemd integration;
 - the complete Composer, Artisan, helper, Agent, Broker, Bridge, Central enrollment, approval, Activation Grant, and acknowledgement flow passes end-to-end.
 
