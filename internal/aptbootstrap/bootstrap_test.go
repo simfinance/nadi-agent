@@ -157,6 +157,17 @@ func TestValidatePackageVersion(t *testing.T) {
 	}
 }
 
+func TestVerifyRunningBootstrapExecutableRejectsTestRunnerBinary(t *testing.T) {
+	digest := sha256.Sum256([]byte("not the current executable"))
+
+	err := verifyRunningBootstrapExecutable(provision.ReleaseArtifact{
+		SHA256: hex.EncodeToString(digest[:]),
+	})
+	if err == nil {
+		t.Fatal("running executable must not be accepted when its digest differs from the signed artifact")
+	}
+}
+
 func TestVerifyBootstrapPayloadBeforeInstallingSignedTrustAssets(t *testing.T) {
 	root := createTrustedTestDirectory(t)
 	expectedUID := uint32(os.Geteuid())
