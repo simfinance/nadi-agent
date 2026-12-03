@@ -19,7 +19,7 @@ channel (for example, the organization's Ansible controller and inventory).
 Do not download an arbitrary executable on the target and run it as root.
 
 The controller must provide the bootstrap binary, APT archive keyring, signed
-`nadi-host-bootstrap-SHA256SUMS` manifest, and detached `nadi-host-bootstrap-nadi-host-bootstrap-SHA256SUMS.asc` signature as local
+`nadi-host-bootstrap-SHA256SUMS` manifest, and detached `nadi-host-bootstrap-SHA256SUMS.asc` signature as local
 regular files in one bundle directory. The checksum manifest is signed by the
 dedicated OpenPGP APT archive key. Pin these trust values in protected
 inventory or controller-side secret/configuration management:
@@ -47,7 +47,7 @@ artifact store; do not fetch a keyring from the APT Pages host as trust-on-first
 | `nadi_agent_bootstrap_sha256` | Pinned 64-character SHA-256 digest |
 | `nadi_agent_bootstrap_architecture` | `amd64` or `arm64`, matching the target |
 | `nadi_agent_bootstrap_manifest_source` | Controller-local path to signed `nadi-host-bootstrap-SHA256SUMS` |
-| `nadi_agent_bootstrap_manifest_signature_source` | Controller-local path to `nadi-host-bootstrap-nadi-host-bootstrap-SHA256SUMS.asc` |
+| `nadi_agent_bootstrap_manifest_signature_source` | Controller-local path to `nadi-host-bootstrap-SHA256SUMS.asc` |
 | `nadi_agent_bootstrap_bundle_directory` | Controller-local directory containing all bundle artifacts |
 | `nadi_agent_apt_keyring_source` | Controller-local path to the dedicated OpenPGP archive keyring |
 | `nadi_agent_apt_keyring_sha256` | Pinned 64-character SHA-256 digest |
@@ -75,7 +75,7 @@ and fingerprint mismatches.
         nadi_agent_bootstrap_sha256: "{{ vault_nadi_bootstrap_amd64_sha256 }}"
         nadi_agent_bootstrap_architecture: "amd64"
         nadi_agent_bootstrap_manifest_source: "{{ playbook_dir }}/artifacts/nadi-host-bootstrap-SHA256SUMS"
-        nadi_agent_bootstrap_manifest_signature_source: "{{ playbook_dir }}/artifacts/nadi-host-bootstrap-nadi-host-bootstrap-SHA256SUMS.asc"
+        nadi_agent_bootstrap_manifest_signature_source: "{{ playbook_dir }}/artifacts/nadi-host-bootstrap-SHA256SUMS.asc"
         nadi_agent_bootstrap_bundle_directory: "{{ playbook_dir }}/artifacts"
         nadi_agent_apt_keyring_source: "{{ playbook_dir }}/artifacts/nadi-archive-keyring.gpg"
         nadi_agent_apt_keyring_sha256: "{{ vault_nadi_apt_keyring_sha256 }}"
