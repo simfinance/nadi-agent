@@ -416,16 +416,16 @@ func TestInstallAPTTrustConfigurationRejectsUntrustedDigests(t *testing.T) {
 	source := []byte("deb [signed-by=" + keyringPath + "] https://simfinance.github.io/nadi-agent/apt rc main\n")
 
 	bootstrap, err := New(Config{
-		EffectiveUID: func() int { return 0 },
+		EffectiveUID:   func() int { return 0 },
 		ExpectedUID:    0,
 		SourceList:     sourcePath,
 		Keyring:        keyringPath,
 		ListsDirectory: filepath.Join(root, "lists"),
 		CacheDirectory: filepath.Join(root, "cache"),
-		AptGet: "/usr/bin/apt-get",
-		DpkgQuery: "/usr/bin/dpkg-query",
-		Dpkg: "/usr/bin/dpkg",
-		Helper: filepath.Join(root, "helper"),
+		AptGet:         "/usr/bin/apt-get",
+		DpkgQuery:      "/usr/bin/dpkg-query",
+		Dpkg:           "/usr/bin/dpkg",
+		Helper:         filepath.Join(root, "helper"),
 	})
 	if err != nil {
 		t.Fatalf("create bootstrap: %v", err)
@@ -435,7 +435,7 @@ func TestInstallAPTTrustConfigurationRejectsUntrustedDigests(t *testing.T) {
 		Version: "0.7.6-rc.1",
 		HostBootstrap: &provision.HostBootstrap{
 			Keyring: provision.ReleaseAsset{SHA256: strings.Repeat("a", 64)},
-			Source: provision.ReleaseAsset{SHA256: strings.Repeat("b", 64)},
+			Source:  provision.ReleaseAsset{SHA256: strings.Repeat("b", 64)},
 		},
 	}
 
