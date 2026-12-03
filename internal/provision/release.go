@@ -36,6 +36,19 @@ type ReleaseManifest struct {
 	ProtocolVersion int               `json:"protocol_version"`
 	ReleasedAt      string            `json:"released_at"`
 	Artifacts       []ReleaseArtifact `json:"artifacts"`
+	HostBootstrap   *HostBootstrap    `json:"host_bootstrap,omitempty"`
+}
+
+type HostBootstrap struct {
+	Artifacts []ReleaseArtifact `json:"artifacts"`
+	Keyring   ReleaseAsset      `json:"keyring"`
+	Source    ReleaseAsset      `json:"source"`
+}
+
+type ReleaseAsset struct {
+	Filename string `json:"filename"`
+	URL      string `json:"url"`
+	SHA256   string `json:"sha256"`
 }
 
 type ReleaseArtifact struct {
@@ -226,6 +239,79 @@ func validateReleaseManifest(manifest ReleaseManifest) error {
 		}
 
 		seenPlatforms[platform] = struct{}{}
+	}
+
+	if manifest.HostBootstrap != nil {
+		if err := validateHostBootstrap(*manifest.HostBootstrap); err != nil {
+			return fmt.Errorf("host bootstrap manifest is invalid: %w", err)
+		}
+	}
+
+	return nil
+}
+
+func validateHostBootstrap(bootstrap HostBootstrap) error {
+	if len(bootstrap.Artifacts) == 0 {
+		return errors.New("host bootstrap contains no architecture artifacts")
+	}
+
+	seenArchitectures := make(map[string]struct{}, len(bootstrap.Artifacts))
+
+	for index, artifact := range bootstrap.Artifacts {
+		if artifact.OS != "linux" || (artifact.Architecture != "amd64" && artifact.Architecture != "arm64") {
+			return fmt.Errorf("host bootstrap artifact %d has an unsupported platform", index)
+		}
+
+		if err := validateReleaseAsset(ReleaseAsset{
+			Filename: artifact.Filename,
+			URL: artifact.URL,
+			SHA256: artifact.SHA256,
+		}); err != nil {
+			return fmt.Errorf("host bootstrap artifact %d: %w", index, err)
+		}
+
+		if _, exists := seenArchitectures[artifact.Architecture]; exists {
+			return errors.New("host bootstrap has duplicate architecture artifacts")
+		}
+
+		seenArchitectures[artifact.Architecture] = struct{}{}
+	}
+
+	for _, architecture := range []string{"amd64", "arm64"} {
+		if _, exists := seenArchitectures[architecture]; !exists {
+			return fmt.Errorf("host bootstrap is missing the %s artifact", architecture)
+		}
+	}
+
+	if err := validateReleaseAsset(bootstrap.Keyring); err != nil {
+		return fmt.Errorf("host bootstrap keyring: %w", err)
+	}
+
+	if err := validateReleaseAsset(bootstrap.Source); err != nil {
+		return fmt.Errorf("host bootstrap source definition: %w", err)
+	}
+
+	if bootstrap.Keyring.Filename != "nadi-archive-keyring.gpg" ||
+		bootstrap.Source.Filename != "nadi.list" {
+		return errors.New("host bootstrap trust asset filenames are not the expected fixed names")
+	}
+
+	return nil
+}
+
+func validateReleaseAsset(asset ReleaseAsset) error {
+	if !filenamePattern.MatchString(asset.Filename) || asset.Filename == "." || asset.Filename == ".." {
+		return errors.New("asset filename is invalid")
+	}
+
+	assetURL, err := url.ParseRequestURI(asset.URL)
+	if err != nil || assetURL.Scheme != "https" || assetURL.Host != "github.com" ||
+		assetURL.User != nil || assetURL.RawQuery != "" || assetURL.Fragment != "" {
+		return errors.New("asset URL must be a credential-free HTTPS GitHub URL")
+	}
+
+	if !digestPattern.MatchString(asset.SHA256) {
+		return errors.New("asset SHA-256 digest is malformed")
 	}
 
 	return nil
