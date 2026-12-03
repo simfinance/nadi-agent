@@ -14,6 +14,10 @@
       - nadi_agent_bootstrap_manifest_source | length > 0
       - nadi_agent_bootstrap_manifest_signature_source | length > 0
       - nadi_agent_bootstrap_bundle_directory | length > 0
+      - nadi_agent_bootstrap_source | dirname == nadi_agent_bootstrap_bundle_directory
+      - nadi_agent_apt_keyring_source | dirname == nadi_agent_bootstrap_bundle_directory
+      - nadi_agent_bootstrap_manifest_source | dirname == nadi_agent_bootstrap_bundle_directory
+      - nadi_agent_bootstrap_manifest_signature_source | dirname == nadi_agent_bootstrap_bundle_directory
       - nadi_agent_bootstrap_sha256 is match("^[a-fA-F0-9]{64}$")
       - nadi_agent_apt_keyring_sha256 is match("^[a-fA-F0-9]{64}$")
       - nadi_agent_apt_keyring_fingerprint is match("^[A-Fa-f0-9]{40}$")
