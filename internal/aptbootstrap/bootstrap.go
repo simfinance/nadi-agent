@@ -402,8 +402,17 @@ func (b *Bootstrap) installAPTTrustConfiguration(
 	keyring []byte,
 	source []byte,
 ) error {
-	if err := verifyBytes(bootstrapBinary, bootstrapArtifact.SHA256, "host bootstrap binary"); err != nil {
+	if err := verifyBytes(bootstrapBinary, bootstrapArtifact.SHA256, "host bootstrap binary payload"); err != nil {
 		return err
+	}
+
+	executablePath, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("resolve the running NADI bootstrap executable: %w", err)
+	}
+
+	if err := provision.VerifyReleaseArtifact(executablePath, bootstrapArtifact); err != nil {
+		return fmt.Errorf("verify the root-owned running NADI bootstrap executable: %w", err)
 	}
 
 	if manifest.HostBootstrap == nil {
