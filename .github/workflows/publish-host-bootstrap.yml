@@ -166,7 +166,7 @@ jobs:
                   actual_source_sha256="$(sha256sum dist/host-bootstrap/nadi.list | awk '{ print $1 }')"
 
                   if [ "$actual_source_sha256" != "$expected_source_sha256" ]; then
-                      printf 'Generated NADI APT source digest does not match the Central release manifest.\\n' >&2
+                      printf 'Generated NADI APT source digest does not match the Central release manifest.\n' >&2
                       exit 1
                   fi
 
@@ -252,6 +252,6 @@ jobs:
                       --arg digest "sha256:9274005188d46ce1f0f9362093b81d1f5ff17027f6b21ea64b5a6b34574ce777" \
                       'any(.assets[]; .name == "nadi.list" and .digest == $digest)' \
                       "$RUNNER_TEMP/nadi-published-assets.json" >/dev/null; then
-                      printf 'Published nadi.list digest does not match the authenticated Central manifest.\\n' >&2
+                      printf 'Published nadi.list digest does not match the authenticated Central manifest.\n' >&2
                       exit 1
                   fi
