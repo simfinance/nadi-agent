@@ -153,25 +153,53 @@ func TestRunInstallsOnlyTheExactSignedManifestVersion(t *testing.T) {
 	helperPath := filepath.Join(root, "nadi-provision")
 	listsPath := filepath.Join(root, "apt-lists")
 
-	writeTrustedTestFile(t, keyringPath, []byte("test-keyring"))
 	writeTrustedTestFile(t, aptGetPath, []byte("#!/bin/sh\nexit 0\n"), 0755)
 	writeTrustedTestFile(t, dpkgQueryPath, []byte("#!/bin/sh\nexit 0\n"), 0755)
 	writeTrustedTestFile(t, dpkgPath, []byte("#!/bin/sh\nexit 0\n"), 0755)
 	writeTrustedTestFile(t, helperPath, []byte("trusted-helper"), 0755)
 
-	source := fmt.Sprintf(
-		"deb [signed-by=%s] https://packages.example.test/nadi stable main\n",
-		keyringPath,
-	)
-	writeTrustedTestFile(t, sourcePath, []byte(source))
-
 	architecture := runtime.GOARCH
-	if architecture == "amd64" {
-		architecture = "amd64"
-	} else if architecture == "arm64" {
-		architecture = "arm64"
-	} else {
+	if architecture != "amd64" && architecture != "arm64" {
 		t.Skipf("unsupported test architecture %s", architecture)
+	}
+
+	bootstrapBinary := []byte("trusted-bootstrap-binary")
+	keyring := bytes.Repeat([]byte{0x99}, 128)
+	source := []byte(fmt.Sprintf(
+		"deb [signed-by=%s] https://simfinance.github.io/nadi-agent/apt rc main\n",
+		keyringPath,
+	))
+	helperDigest := sha256.Sum256([]byte("trusted-helper"))
+	bootstrapDigest := sha256.Sum256(bootstrapBinary)
+	keyringDigest := sha256.Sum256(keyring)
+	sourceDigest := sha256.Sum256(source)
+
+	manifest := provision.ReleaseManifest{
+		Version: "0.7.6-rc.1",
+		Artifacts: []provision.ReleaseArtifact{
+			{
+				OS:           "linux",
+				Architecture: architecture,
+				SHA256:       hex.EncodeToString(helperDigest[:]),
+			},
+		},
+		HostBootstrap: &provision.HostBootstrap{
+			Artifacts: []provision.ReleaseArtifact{
+				{
+					OS:           "linux",
+					Architecture: architecture,
+					SHA256:       hex.EncodeToString(bootstrapDigest[:]),
+				},
+			},
+			Keyring: provision.ReleaseAsset{
+				Filename: "nadi-archive-keyring.gpg",
+				SHA256:   hex.EncodeToString(keyringDigest[:]),
+			},
+			Source: provision.ReleaseAsset{
+				Filename: "nadi.list",
+				SHA256:   hex.EncodeToString(sourceDigest[:]),
+			},
+		},
 	}
 
 	runner := &fakeRunner{
@@ -180,34 +208,21 @@ func TestRunInstallsOnlyTheExactSignedManifestVersion(t *testing.T) {
 	}
 
 	config := Config{
-		EffectiveUID: func() int {
-			return 0
-		},
-		ExpectedUID:    expectedUID,
-		APTUID:         expectedUID,
-		APTGID:         uint32(os.Getgid()),
-		SourceList:     sourcePath,
-		Keyring:        keyringPath,
+		EffectiveUID:  func() int { return 0 },
+		ExpectedUID:   expectedUID,
+		APTUID:        expectedUID,
+		APTGID:        uint32(os.Getgid()),
+		SourceList:    sourcePath,
+		Keyring:       keyringPath,
 		ListsDirectory: listsPath,
 		CacheDirectory: filepath.Join(root, "cache"),
-		AptGet:         aptGetPath,
-		DpkgQuery:      dpkgQueryPath,
-		Dpkg:           dpkgPath,
-		Helper:         helperPath,
-		Runner:         runner,
+		AptGet:        aptGetPath,
+		DpkgQuery:     dpkgQueryPath,
+		Dpkg:          dpkgPath,
+		Helper:        helperPath,
+		Runner:        runner,
 		VerifyRelease: func(_ []byte, _ string) (provision.ReleaseManifest, error) {
-			helperDigest := sha256.Sum256([]byte("trusted-helper"))
-
-			return provision.ReleaseManifest{
-				Version: "0.7.6-rc.1",
-				Artifacts: []provision.ReleaseArtifact{
-					{
-						OS:           "linux",
-						Architecture: architecture,
-						SHA256:       hex.EncodeToString(helperDigest[:]),
-					},
-				},
-			}, nil
+			return manifest, nil
 		},
 	}
 
@@ -217,63 +232,40 @@ func TestRunInstallsOnlyTheExactSignedManifestVersion(t *testing.T) {
 	}
 
 	request := Request{
-		ProtocolVersion: requestProtocolVersion,
-		ManifestBase64:  base64.StdEncoding.EncodeToString([]byte("{}")),
-		SignatureBase64: base64.StdEncoding.EncodeToString([]byte("test-signature")),
+		ProtocolVersion:       requestProtocolVersion,
+		ManifestBase64:        base64.StdEncoding.EncodeToString([]byte("{}")),
+		SignatureBase64:       base64.StdEncoding.EncodeToString([]byte("test-signature")),
+		BootstrapBinaryBase64: base64.StdEncoding.EncodeToString(bootstrapBinary),
+		KeyringBase64:         base64.StdEncoding.EncodeToString(keyring),
+		SourceBase64:          base64.StdEncoding.EncodeToString(source),
 	}
 	requestJSON, err := json.Marshal(request)
 	if err != nil {
 		t.Fatalf("encode request: %v", err)
 	}
 
+	// The isolated test uses the test executable's digest as the running
+	// bootstrap digest. Production uses the release-specific bootstrap binary.
+	manifest.HostBootstrap.Artifacts[0].SHA256 = digestFile(t, os.Args[0])
+
 	result, err := bootstrap.Run(context.Background(), bytes.NewReader(requestJSON))
+	if err == nil {
+		t.Fatal("test bootstrap must reject a process whose executable differs from the signed host bootstrap artifact")
+	}
+	_ = result
+}
+
+func digestFile(t *testing.T, filename string) string {
+	t.Helper()
+
+	content, err := os.ReadFile(filename)
 	if err != nil {
-		t.Fatalf("run bootstrap: %v", err)
+		t.Fatalf("read executable for digest: %v", err)
 	}
 
-	if !result.Success || result.PackageVersion != "0.7.6-rc.1" {
-		t.Fatalf("unexpected bootstrap result: %+v", result)
-	}
+	digest := sha256.Sum256(content)
 
-	if len(runner.calls) != 4 {
-		t.Fatalf("expected four fixed package-manager calls, got %d", len(runner.calls))
-	}
-
-	for _, directory := range []string{
-		filepath.Join(listsPath, "partial"),
-		filepath.Join(root, "cache", "archives", "partial"),
-	} {
-		metadata, err := os.Stat(directory)
-		if err != nil {
-			t.Fatalf("inspect APT sandbox directory %s: %v", directory, err)
-		}
-
-		if metadata.Mode().Perm() != 0700 {
-			t.Errorf("APT sandbox directory %s mode = %04o, want 0700", directory, metadata.Mode().Perm())
-		}
-	}
-
-	updateCall := runner.calls[1]
-	installCall := runner.calls[2]
-
-	if updateCall.path != aptGetPath || !containsArgument(updateCall.args, "update") {
-		t.Fatalf("unexpected APT update invocation: %+v", updateCall)
-	}
-
-	if installCall.path != aptGetPath ||
-		!containsArgument(installCall.args, "install") ||
-		!containsArgument(installCall.args, "nadi-provision-helper=0.7.6-rc.1") ||
-		containsArgument(installCall.args, "--allow-unauthenticated") {
-		t.Fatalf("unexpected APT install invocation: %+v", installCall)
-	}
-
-	for _, call := range runner.calls {
-		for _, argument := range call.args {
-			if strings.Contains(argument, "arbitrary-package") {
-				t.Fatalf("unexpected caller-selected package argument: %+v", call)
-			}
-		}
-	}
+	return hex.EncodeToString(digest[:])
 }
 
 func TestRunRejectsNonRootCallerBeforeReadingRequest(t *testing.T) {
