@@ -339,6 +339,61 @@ func TestValidateAPTTrustConfigurationRequiresDedicatedSignedByKeyring(t *testin
 	}
 }
 
+
+func TestVerifyBytesRejectsMismatch(t *testing.T) {
+	content := []byte("trusted asset")
+	digest := sha256.Sum256(content)
+	expected := hex.EncodeToString(digest[:])
+
+	if err := verifyBytes(content, expected, "test asset"); err != nil {
+		t.Fatalf("expected matching digest: %v", err)
+	}
+
+	if err := verifyBytes(content, strings.Repeat("a", 64), "test asset"); err == nil {
+		t.Fatal("expected mismatched digest to be rejected")
+	}
+}
+
+func TestValidateAPTSourceDefinitionAcceptsOnlyFixedRCAndStableSources(t *testing.T) {
+	if err := validateAPTSourceDefinition(
+		[]byte("deb [signed-by=/usr/share/keyrings/nadi-archive-keyring.gpg] https://simfinance.github.io/nadi-agent/apt rc main\n"),
+		"/usr/share/keyrings/nadi-archive-keyring.gpg",
+		"0.7.6-rc.1",
+	); err != nil {
+		t.Fatalf("valid RC source rejected: %v", err)
+	}
+
+	if err := validateAPTSourceDefinition(
+		[]byte("deb [signed-by=/usr/share/keyrings/nadi-archive-keyring.gpg] https://simfinance.github.io/nadi-agent/apt stable main\n"),
+		"/usr/share/keyrings/nadi-archive-keyring.gpg",
+		"0.7.6",
+	); err != nil {
+		t.Fatalf("valid stable source rejected: %v", err)
+	}
+
+	invalid := []string{
+		"deb [trusted=yes] https://simfinance.github.io/nadi-agent/apt rc main\n",
+		"deb [signed-by=/tmp/key.gpg] https://simfinance.github.io/nadi-agent/apt rc main\n",
+		"deb [signed-by=/usr/share/keyrings/nadi-archive-keyring.gpg] http://simfinance.github.io/nadi-agent/apt rc main\n",
+		"deb [signed-by=/usr/share/keyrings/nadi-archive-keyring.gpg] https://evil.example/nadi-agent/apt rc main\n",
+		"deb [signed-by=/usr/share/keyrings/nadi-archive-keyring.gpg] https://simfinance.github.io/nadi-agent/apt stable main\n",
+	}
+
+	for _, source := range invalid {
+		if err := validateAPTSourceDefinition([]byte(source), "/usr/share/keyrings/nadi-archive-keyring.gpg", "0.7.6-rc.1"); err == nil {
+			t.Errorf("expected invalid RC source to be rejected: %q", source)
+		}
+	}
+}
+
+func TestValidateAPTSourceDefinitionRejectsAdditionalLines(t *testing.T) {
+	content := []byte("deb [signed-by=/usr/share/keyrings/nadi-archive-keyring.gpg] https://simfinance.github.io/nadi-agent/apt rc main\n# extra\n")
+
+	if err := validateAPTSourceDefinition(content, "/usr/share/keyrings/nadi-archive-keyring.gpg", "0.7.6-rc.1"); err == nil {
+		t.Fatal("additional source definition lines must be rejected")
+	}
+}
+
 func createTrustedTestDirectory(t *testing.T) string {
 	t.Helper()
 
