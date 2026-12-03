@@ -42,6 +42,16 @@ jobs:
                   bash -n scripts/publish-apt-repository.sh
                   bash -n scripts/verify-helper-package-signature.sh
 
+            - name: Validate Ansible host bootstrap role syntax
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  python -m pip install --disable-pip-version-check ansible-core==2.17.7
+                  ANSIBLE_ROLES_PATH=infrastructure/ansible/roles ansible-playbook \
+                      --syntax-check \
+                      -i localhost, \
+                      infrastructure/ansible/tests/host-bootstrap-syntax.yml
+
             - name: Check gofmt
               run: |
                   files="$(gofmt -l .)"
