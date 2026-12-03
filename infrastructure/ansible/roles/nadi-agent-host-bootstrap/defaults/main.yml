@@ -2,6 +2,8 @@
 nadi_agent_bootstrap_source: ""
 nadi_agent_bootstrap_sha256: ""
 nadi_agent_bootstrap_architecture: ""
+nadi_agent_bootstrap_manifest_source: ""
+nadi_agent_bootstrap_manifest_signature_source: ""
 
 nadi_agent_apt_keyring_source: ""
 nadi_agent_apt_keyring_sha256: ""
