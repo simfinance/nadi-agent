@@ -12,6 +12,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"path"
+	"regexp"
 	"os"
 	"os/exec"
 	"os/user"
@@ -889,12 +890,6 @@ func atomicRootFile(pathname string, content []byte, mode os.FileMode, expectedU
 	parent := filepath.Dir(pathname)
 	if err := validateTrustedParents(parent, expectedUID); err != nil {
 		return fmt.Errorf("trusted parent directory validation failed: %w", err)
-	}
-
-	if err := os.MkdirTemp(parent, ".nadi-trust-"); err != nil {
-		if !errors.Is(err, os.ErrPermission) {
-			return err
-		}
 	}
 
 	temporaryDirectory, err := os.MkdirTemp(parent, ".nadi-trust-")
