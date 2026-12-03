@@ -138,6 +138,40 @@ func SelectReleaseArtifact(manifest ReleaseManifest, architecture string) (Relea
 	return selected[0], nil
 }
 
+func SelectHostBootstrapArtifact(manifest ReleaseManifest, architecture string) (ReleaseArtifact, error) {
+	normalizedArchitecture := ""
+
+	switch architecture {
+	case "amd64", "x86_64":
+		normalizedArchitecture = "amd64"
+	case "arm64", "aarch64":
+		normalizedArchitecture = "arm64"
+	default:
+		return ReleaseArtifact{}, fmt.Errorf("unsupported host bootstrap architecture %q", architecture)
+	}
+
+	if manifest.HostBootstrap == nil {
+		return ReleaseArtifact{}, errors.New("Central release manifest does not contain signed host bootstrap assets")
+	}
+
+	var selected []ReleaseArtifact
+
+	for _, artifact := range manifest.HostBootstrap.Artifacts {
+		if artifact.OS == "linux" && artifact.Architecture == normalizedArchitecture {
+			selected = append(selected, artifact)
+		}
+	}
+
+	if len(selected) != 1 {
+		return ReleaseArtifact{}, fmt.Errorf(
+			"host bootstrap manifest must contain exactly one Linux %s artifact",
+			normalizedArchitecture,
+		)
+	}
+
+	return selected[0], nil
+}
+
 func VerifyReleaseArtifact(path string, artifact ReleaseArtifact) error {
 	if !digestPattern.MatchString(artifact.SHA256) {
 		return errors.New("release artifact SHA-256 digest is malformed")
