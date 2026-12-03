@@ -9,6 +9,9 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"crypto/sha256"
+	"encoding/hex"
+	"path"
 	"os"
 	"os/exec"
 	"os/user"
@@ -386,6 +389,558 @@ func ensureJSONEOF(decoder *json.Decoder) error {
 			return errors.New("JSON contains trailing values")
 		}
 
+		return err
+	}
+
+	return nil
+}
+
+func (b *Bootstrap) installAPTTrustConfiguration(
+	manifest provision.ReleaseManifest,
+	bootstrapArtifact provision.ReleaseArtifact,
+	bootstrapBinary []byte,
+	keyring []byte,
+	source []byte,
+) error {
+	if err := verifyBytes(bootstrapBinary, bootstrapArtifact.SHA256, "host bootstrap binary"); err != nil {
+		return err
+	}
+
+	if manifest.HostBootstrap == nil {
+		return errors.New("Central release manifest does not contain host bootstrap trust assets")
+	}
+
+	if err := verifyBytes(keyring, manifest.HostBootstrap.Keyring.SHA256, "APT archive keyring"); err != nil {
+		return err
+	}
+
+	if err := verifyBytes(source, manifest.HostBootstrap.Source.SHA256, "APT source definition"); err != nil {
+		return err
+	}
+
+	if err := validateAPTSourceDefinition(source, b.config.Keyring, manifest.Version); err != nil {
+		return err
+	}
+
+	if err := validateOpenPGPKeyring(keyring); err != nil {
+		return err
+	}
+
+	if err := atomicRootFile(b.config.Keyring, keyring, 0644, b.config.ExpectedUID); err != nil {
+		return fmt.Errorf("install verified NADI APT archive keyring: %w", err)
+	}
+
+	if err := atomicRootFile(b.config.SourceList, source, 0644, b.config.ExpectedUID); err != nil {
+		return fmt.Errorf("install verified NADI APT source: %w", err)
+	}
+
+	return nil
+}
+
+func verifyBytes(content []byte, expectedDigest string, label string) error {
+	if !regexp.MustCompile(`^[a-f0-9]{64}package aptbootstrap
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"crypto/sha256"
+	"encoding/hex"
+	"path"
+	"os"
+	"os/exec"
+	"os/user"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
+
+	"nadi-agent/internal/provision"
+)
+
+const (
+	requestProtocolVersion = 1
+	maximumRequestBytes    = 2 << 20
+	maximumSourceBytes     = 16 << 10
+	maximumKeyringBytes    = 1 << 20
+	maximumCommandOutput   = 64 << 10
+
+	packageName    = "nadi-provision-helper"
+	helperPath     = "/usr/libexec/nadi/nadi-provision"
+	aptGetPath     = "/usr/bin/apt-get"
+	dpkgQueryPath  = "/usr/bin/dpkg-query"
+	dpkgPath       = "/usr/bin/dpkg"
+	sourceListPath = "/etc/apt/sources.list.d/nadi.list"
+	keyringPath    = "/usr/share/keyrings/nadi-archive-keyring.gpg"
+	listsRoot      = "/var/lib/nadi-apt-bootstrap/lists"
+	cacheRoot      = "/var/cache/nadi-apt-bootstrap"
+	aptRequestFlag = "--request-stdin"
+)
+
+type Request struct {
+	ProtocolVersion       int    `json:"protocol_version"`
+	ManifestBase64        string `json:"manifest_base64"`
+	SignatureBase64       string `json:"signature_base64"`
+	BootstrapBinaryBase64 string `json:"bootstrap_binary_base64"`
+	KeyringBase64         string `json:"keyring_base64"`
+	SourceBase64          string `json:"source_base64"`
+}
+
+type Result struct {
+	ProtocolVersion int    `json:"protocol_version"`
+	Success         bool   `json:"success"`
+	PackageName     string `json:"package_name"`
+	PackageVersion  string `json:"package_version"`
+	Architecture    string `json:"architecture"`
+}
+
+type Runner interface {
+	Run(context.Context, string, []string, []string) ([]byte, error)
+}
+
+type commandRunner struct{}
+
+func (commandRunner) Run(
+	ctx context.Context,
+	path string,
+	args []string,
+	environment []string,
+) ([]byte, error) {
+	command := exec.CommandContext(ctx, path, args...)
+	command.Env = environment
+
+	output := &limitedBuffer{}
+	command.Stdout = output
+	command.Stderr = output
+
+	if err := command.Run(); err != nil {
+		return output.Bytes(), fmt.Errorf("%s failed: %w: %s", filepath.Base(path), err, output.String())
+	}
+
+	return output.Bytes(), nil
+}
+
+type Config struct {
+	EffectiveUID   func() int
+	VerifyRelease  func([]byte, string) (provision.ReleaseManifest, error)
+	ExpectedUID    uint32
+	APTUID         uint32
+	APTGID         uint32
+	SourceList     string
+	Keyring        string
+	ListsDirectory string
+	CacheDirectory string
+	AptGet         string
+	DpkgQuery      string
+	Dpkg           string
+	Helper         string
+	Runner         Runner
+}
+
+type Bootstrap struct {
+	config Config
+}
+
+func DefaultConfig() Config {
+	return Config{
+		EffectiveUID: func() int {
+			return os.Geteuid()
+		},
+		ExpectedUID:    0,
+		SourceList:     sourceListPath,
+		Keyring:        keyringPath,
+		ListsDirectory: listsRoot,
+		CacheDirectory: cacheRoot,
+		AptGet:         aptGetPath,
+		DpkgQuery:      dpkgQueryPath,
+		Dpkg:           dpkgPath,
+		Helper:         helperPath,
+		Runner:         commandRunner{},
+		VerifyRelease:  provision.VerifySignedRelease,
+	}
+}
+
+func New(config Config) (*Bootstrap, error) {
+	if config.EffectiveUID == nil {
+		return nil, errors.New("effective UID provider is required")
+	}
+
+	if config.Runner == nil {
+		config.Runner = commandRunner{}
+	}
+
+	if config.VerifyRelease == nil {
+		config.VerifyRelease = provision.VerifySignedRelease
+	}
+
+	for name, path := range map[string]string{
+		"APT source list": config.SourceList,
+		"APT keyring":     config.Keyring,
+		"APT lists path":  config.ListsDirectory,
+		"APT cache path":  config.CacheDirectory,
+		"APT executable":  config.AptGet,
+		"dpkg-query":      config.DpkgQuery,
+		"dpkg executable": config.Dpkg,
+		"gpgv executable": "/usr/bin/gpgv",
+		"helper path":     config.Helper,
+	} {
+		if path == "" || !filepath.IsAbs(path) {
+			return nil, fmt.Errorf("%s path must be absolute", name)
+		}
+	}
+
+	return &Bootstrap{config: config}, nil
+}
+
+func (b *Bootstrap) Run(ctx context.Context, input io.Reader) (Result, error) {
+	if b.config.EffectiveUID() != 0 {
+		return Result{}, errors.New("NADI APT bootstrap must run as root through the fixed sudo authorization")
+	}
+
+	request, err := decodeRequest(input)
+	if err != nil {
+		return Result{}, err
+	}
+
+	manifestJSON, err := base64.StdEncoding.DecodeString(request.ManifestBase64)
+	if err != nil || len(manifestJSON) == 0 {
+		return Result{}, errors.New("signed release manifest payload is invalid")
+	}
+
+	manifest, err := b.config.VerifyRelease(manifestJSON, request.SignatureBase64)
+	if err != nil {
+		return Result{}, fmt.Errorf("verify signed Central release manifest: %w", err)
+	}
+
+	if !ValidatePackageVersion(manifest.Version) {
+		return Result{}, errors.New("verified release version is not a safe Debian package version")
+	}
+
+	artifact, err := provision.SelectReleaseArtifact(manifest, runtime.GOARCH)
+	if err != nil {
+		return Result{}, err
+	}
+
+	bootstrapArtifact, err := provision.SelectHostBootstrapArtifact(manifest, runtime.GOARCH)
+	if err != nil {
+		return Result{}, err
+	}
+
+	bootstrapBinary, err := base64.StdEncoding.DecodeString(request.BootstrapBinaryBase64)
+	if err != nil || len(bootstrapBinary) == 0 || len(bootstrapBinary) > 64<<20 {
+		return Result{}, errors.New("host bootstrap binary payload is invalid")
+	}
+
+	keyring, err := base64.StdEncoding.DecodeString(request.KeyringBase64)
+	if err != nil || len(keyring) == 0 || len(keyring) > maximumKeyringBytes {
+		return Result{}, errors.New("host bootstrap APT keyring payload is invalid")
+	}
+
+	source, err := base64.StdEncoding.DecodeString(request.SourceBase64)
+	if err != nil || len(source) == 0 || len(source) > maximumSourceBytes {
+		return Result{}, errors.New("host bootstrap APT source payload is invalid")
+	}
+
+	if err := b.installAPTTrustConfiguration(manifest, bootstrapArtifact, bootstrapBinary, keyring, source); err != nil {
+		return Result{}, err
+	}
+
+	if err := b.validateAPTTrustConfiguration(); err != nil {
+		return Result{}, err
+	}
+
+	if err := b.ensureAPTListsDirectory(); err != nil {
+		return Result{}, err
+	}
+
+	if err := b.rejectHelperDowngrade(ctx, manifest.Version, artifact.Architecture); err != nil {
+		return Result{}, err
+	}
+
+	environment := []string{
+		"PATH=/usr/bin:/bin",
+		"LANG=C",
+		"LC_ALL=C",
+		"DEBIAN_FRONTEND=noninteractive",
+		"APT_CONFIG=/dev/null",
+	}
+
+	aptOptions := []string{
+		"-o", "Dir::Etc::sourcelist=" + b.config.SourceList,
+		"-o", "Dir::Etc::sourceparts=-",
+		"-o", "Dir::Etc::main=/dev/null",
+		"-o", "Dir::Etc::parts=-",
+		"-o", "Dir::Etc::preferences=/dev/null",
+		"-o", "Dir::Etc::preferencesparts=-",
+		"-o", "Dir::State::lists=" + b.config.ListsDirectory,
+		"-o", "Dir::Cache::pkgcache=" + filepath.Join(b.config.CacheDirectory, "pkgcache.bin"),
+		"-o", "Dir::Cache::srcpkgcache=" + filepath.Join(b.config.CacheDirectory, "srcpkgcache.bin"),
+		"-o", "Dir::Cache::archives=" + filepath.Join(b.config.CacheDirectory, "archives"),
+	}
+
+	updateArgs := append(append([]string{}, aptOptions...), "update")
+	if _, err := b.config.Runner.Run(ctx, b.config.AptGet, updateArgs, environment); err != nil {
+		return Result{}, fmt.Errorf("update the isolated NADI APT index: %w", err)
+	}
+
+	installArgs := append(append([]string{}, aptOptions...),
+		"install",
+		"--assume-yes",
+		"--no-install-recommends",
+		"--no-remove",
+		packageName+"="+manifest.Version,
+	)
+	if _, err := b.config.Runner.Run(ctx, b.config.AptGet, installArgs, environment); err != nil {
+		return Result{}, fmt.Errorf("install the exact signed NADI helper package: %w", err)
+	}
+
+	if err := b.verifyInstalledPackage(ctx, manifest.Version, artifact, environment); err != nil {
+		return Result{}, err
+	}
+
+	return Result{
+		ProtocolVersion: requestProtocolVersion,
+		Success:         true,
+		PackageName:     packageName,
+		PackageVersion:  manifest.Version,
+		Architecture:    artifact.Architecture,
+	}, nil
+}
+
+func decodeRequest(input io.Reader) (Request, error) {
+	if input == nil {
+		return Request{}, errors.New("bootstrap request stdin is required")
+	}
+
+	content, err := io.ReadAll(io.LimitReader(input, maximumRequestBytes+1))
+	if err != nil {
+		return Request{}, fmt.Errorf("read bootstrap request: %w", err)
+	}
+
+	if len(content) == 0 || len(content) > maximumRequestBytes {
+		return Request{}, errors.New("bootstrap request is empty or exceeds the allowed size")
+	}
+
+	if err := rejectDuplicateJSONKeys(content); err != nil {
+		return Request{}, fmt.Errorf("bootstrap request JSON is ambiguous: %w", err)
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(content))
+	decoder.DisallowUnknownFields()
+
+	var request Request
+	if err := decoder.Decode(&request); err != nil {
+		return Request{}, fmt.Errorf("decode bootstrap request: %w", err)
+	}
+
+	if err := ensureJSONEOF(decoder); err != nil {
+		return Request{}, fmt.Errorf("bootstrap request has trailing data: %w", err)
+	}
+
+	if request.ProtocolVersion != requestProtocolVersion {
+		return Request{}, errors.New("unsupported bootstrap request protocol version")
+	}
+
+	if request.ManifestBase64 == "" || request.SignatureBase64 == "" ||
+		request.BootstrapBinaryBase64 == "" || request.KeyringBase64 == "" || request.SourceBase64 == "" {
+		return Request{}, errors.New("bootstrap request is missing signed release or host trust material")
+	}
+
+	return request, nil
+}
+
+func rejectDuplicateJSONKeys(content []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(content))
+	decoder.UseNumber()
+
+	if err := consumeJSONValue(decoder); err != nil {
+		return err
+	}
+
+	return ensureJSONEOF(decoder)
+}
+
+func consumeJSONValue(decoder *json.Decoder) error {
+	token, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+
+	delimiter, ok := token.(json.Delim)
+	if !ok {
+		return nil
+	}
+
+	switch delimiter {
+	case '{':
+		seen := make(map[string]struct{})
+
+		for decoder.More() {
+			keyToken, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+
+			key, ok := keyToken.(string)
+			if !ok {
+				return errors.New("JSON object key is not a string")
+			}
+
+			if _, exists := seen[key]; exists {
+				return fmt.Errorf("duplicate JSON key %q", key)
+			}
+
+			seen[key] = struct{}{}
+
+			if err := consumeJSONValue(decoder); err != nil {
+				return err
+			}
+		}
+
+		_, err := decoder.Token()
+		return err
+
+	case '[':
+		for decoder.More() {
+			if err := consumeJSONValue(decoder); err != nil {
+				return err
+			}
+		}
+
+		_, err := decoder.Token()
+		return err
+
+	default:
+		return errors.New("unexpected JSON delimiter")
+	}
+}
+
+func ensureJSONEOF(decoder *json.Decoder) error {
+	var extra any
+
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return errors.New("JSON contains trailing values")
+		}
+
+		return err
+	}
+
+	return nil
+}
+
+).MatchString(expectedDigest) {
+		return fmt.Errorf("%s digest is malformed", label)
+	}
+
+	digest := sha256.Sum256(content)
+	actual := hex.EncodeToString(digest[:])
+	if actual != expectedDigest {
+		return fmt.Errorf("%s SHA-256 digest does not match the signed Central manifest", label)
+	}
+
+	return nil
+}
+
+func validateAPTSourceDefinition(content []byte, keyringPath string, version string) error {
+	if len(content) == 0 || len(content) > maximumSourceBytes {
+		return errors.New("NADI APT source definition is empty or too large")
+	}
+
+	channel := "stable"
+	if strings.Contains(version, "-") {
+		channel = "rc"
+	}
+
+	expected := fmt.Sprintf(
+		"deb [signed-by=%s] https://simfinance.github.io/nadi-agent/apt %s main\\n",
+		keyringPath,
+		channel,
+	)
+
+	if string(content) != expected {
+		return errors.New("NADI APT source definition does not match the fixed HTTPS repository and release channel")
+	}
+
+	return nil
+}
+
+func validateOpenPGPKeyring(content []byte) error {
+	if len(content) == 0 || len(content) > maximumKeyringBytes {
+		return errors.New("NADI OpenPGP archive keyring is empty or exceeds the allowed size")
+	}
+
+	if !bytes.Contains(content, []byte("PGP PUBLIC KEY BLOCK")) &&
+		!bytes.HasPrefix(content, []byte{0x99, 0x01}) &&
+		!bytes.HasPrefix(content, []byte{0xc6, 0x01}) {
+		return errors.New("NADI OpenPGP archive keyring does not contain a recognized public-key encoding")
+	}
+
+	return nil
+}
+
+func atomicRootFile(pathname string, content []byte, mode os.FileMode, expectedUID uint32) error {
+	parent := filepath.Dir(pathname)
+	if err := validateTrustedParents(parent, expectedUID); err != nil {
+		return fmt.Errorf("trusted parent directory validation failed: %w", err)
+	}
+
+	if err := os.MkdirTemp(parent, ".nadi-trust-"); err != nil {
+		if !errors.Is(err, os.ErrPermission) {
+			return err
+		}
+	}
+
+	temporaryDirectory, err := os.MkdirTemp(parent, ".nadi-trust-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(temporaryDirectory)
+
+	temporaryPath := filepath.Join(temporaryDirectory, path.Base(pathname))
+	file, err := os.OpenFile(temporaryPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return err
+	}
+
+	if _, err := file.Write(content); err != nil {
+		file.Close()
+		return err
+	}
+
+	if err := file.Sync(); err != nil {
+		file.Close()
+		return err
+	}
+
+	if err := file.Close(); err != nil {
+		return err
+	}
+
+	if err := os.Chown(temporaryPath, int(expectedUID), 0); err != nil {
+		return err
+	}
+
+	if err := os.Chmod(temporaryPath, mode); err != nil {
+		return err
+	}
+
+	if err := os.Rename(temporaryPath, pathname); err != nil {
+		return err
+	}
+
+	directory, err := os.Open(parent)
+	if err == nil {
+		err = directory.Sync()
+		directory.Close()
+	}
+	if err != nil {
 		return err
 	}
 
