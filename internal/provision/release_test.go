@@ -210,4 +210,3 @@ func TestValidateHostBootstrapRejectsUnexpectedTrustAssetFilename(t *testing.T) 
 		t.Fatal("unexpected keyring filename must be rejected")
 	}
 }
-
