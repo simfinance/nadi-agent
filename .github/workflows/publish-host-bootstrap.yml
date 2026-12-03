@@ -151,12 +151,24 @@ jobs:
                       exit 1
                   fi
 
+                  release_version="${RELEASE_TAG#v}"
+                  release_channel="stable"
+
+                  if [[ "$release_version" == *-* ]]; then
+                      release_channel="rc"
+                  fi
+
+                  printf 'deb [signed-by=/usr/share/keyrings/nadi-archive-keyring.gpg] https://simfinance.github.io/nadi-agent/apt %s main\n' \
+                      "$release_channel" \
+                      > dist/host-bootstrap/nadi.list
+
                   (
                       cd dist/host-bootstrap
                       sha256sum \
                           nadi-apt-bootstrap-linux-amd64 \
                           nadi-apt-bootstrap-linux-arm64 \
                           nadi-archive-keyring.gpg \
+                          nadi.list \
                           > nadi-host-bootstrap-SHA256SUMS
                   )
 
@@ -202,6 +214,7 @@ jobs:
                       dist/host-bootstrap/nadi-apt-bootstrap-linux-amd64 \
                       dist/host-bootstrap/nadi-apt-bootstrap-linux-arm64 \
                       dist/host-bootstrap/nadi-archive-keyring.gpg \
+                      dist/host-bootstrap/nadi.list \
                       dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS \
                       dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS.asc \
                       dist/host-bootstrap/nadi-host-bootstrap-BUILD-INFO.txt \
@@ -213,6 +226,7 @@ jobs:
                       nadi-apt-bootstrap-linux-amd64 \
                       nadi-apt-bootstrap-linux-arm64 \
                       nadi-archive-keyring.gpg \
+                      nadi.list \
                       nadi-host-bootstrap-SHA256SUMS \
                       nadi-host-bootstrap-SHA256SUMS.asc \
                       nadi-host-bootstrap-BUILD-INFO.txt; do
