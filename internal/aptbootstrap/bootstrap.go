@@ -876,7 +876,10 @@ func validateOpenPGPKeyring(content []byte) error {
 		return errors.New("NADI OpenPGP archive keyring is empty or exceeds the allowed size")
 	}
 
-	if len(content) < 64 {
+	if !bytes.Contains(content, []byte("PGP PUBLIC KEY BLOCK")) &&
+		!bytes.HasPrefix(content, []byte{0x99}) &&
+		!bytes.HasPrefix(content, []byte{0xc6}) &&
+		!bytes.HasPrefix(content, []byte{0x95}) {
 		return errors.New("NADI OpenPGP archive keyring does not contain a recognized public-key encoding")
 	}
 
