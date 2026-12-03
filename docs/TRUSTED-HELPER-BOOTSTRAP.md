@@ -123,23 +123,18 @@ Monitoring remains blocked until Central approval, a valid signed Activation Gra
 
 Laravel, Composer, Artisan, service providers, and package-owned writable files must run as the application deployment user, never as root. Do not run `composer require` or `php artisan nadi:install` with sudo or from a root shell.
 
-The deployment user invokes only these two fixed commands:
+The deployment user first obtains host-approved sudo authorization through the interactive terminal used to run Artisan. The Laravel installer runs `sudo -v` without capturing or storing the password, then invokes only these two fixed commands non-interactively:
 
 ```text
 /usr/bin/sudo -n -- /usr/libexec/nadi/nadi-apt-bootstrap --request-stdin
 /usr/bin/sudo -n -- /usr/libexec/nadi/nadi-provision --request-stdin
 ```
 
-The server administrator provisions these exact sudoers entries for the Unix account that runs Artisan:
+A normal host account with ordinary sudo rights does not need NADI-specific sudoers entries. For restricted deployment accounts, the server administrator may instead provision exact command authorization for the two fixed invocations. Any such sudoers file must be root-owned, mode 0440, and validated with `visudo -cf`. Do not grant direct APT/dpkg execution, a wildcard, shell, arbitrary executable arguments, or a general root command through a NADI-specific sudoers rule.
 
-```sudoers
-<installer-user> ALL=(root) NOPASSWD: /usr/libexec/nadi/nadi-apt-bootstrap --request-stdin
-<installer-user> ALL=(root) NOPASSWD: /usr/libexec/nadi/nadi-provision --request-stdin
-```
+The installer never reads, captures, stores, or forwards the sudo password. Interactive authorization is available only when Artisan has a complete interactive terminal; non-interactive execution requires an already-valid sudo timestamp or exact non-interactive authorization. The PHP-FPM runtime identity remains separate from the installer caller and from the `nadi-agent` service identity.
 
-Replace `<installer-user>` with the verified deployment account. The sudoers file must be root-owned, mode 0440, and validated with `visudo -cf`. Do not grant direct APT/dpkg execution, a wildcard, shell, general root command, arbitrary executable argument, or package-manager command through sudoers.
-
-The package never requests, stores, or forwards a sudo password. Interactive sudo prompting is not supported. The PHP-FPM runtime identity remains separate from the installer caller and from the `nadi-agent` service identity.
+This authorization change does not provision the initial root-owned APT bootstrap executable, NADI APT source, or archive keyring. Those remain infrastructure trust prerequisites and must be deployed through a trusted host-management channel before Artisan can bootstrap the helper.
 
 ## CI and release gates
 
