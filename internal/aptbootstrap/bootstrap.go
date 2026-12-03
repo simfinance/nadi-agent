@@ -426,11 +426,11 @@ func (b *Bootstrap) installAPTTrustConfiguration(
 		return err
 	}
 
-	if err := atomicRootFile(b.config.Keyring, keyring, 0644, b.config.ExpectedUID); err != nil {
+	if err := atomicRootFile(b.config.Keyring, keyring, 0644, 0); err != nil {
 		return fmt.Errorf("install verified NADI APT archive keyring: %w", err)
 	}
 
-	if err := atomicRootFile(b.config.SourceList, source, 0644, b.config.ExpectedUID); err != nil {
+	if err := atomicRootFile(b.config.SourceList, source, 0644, 0); err != nil {
 		return fmt.Errorf("install verified NADI APT source: %w", err)
 	}
 
