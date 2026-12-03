@@ -108,6 +108,7 @@ jobs:
 
             - name: Export dedicated APT archive public key and sign bootstrap checksums
               env:
+                  RELEASE_TAG: ${{ inputs.release_tag }}
                   NADI_APT_SIGNING_PRIVATE_KEY_B64: ${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
               shell: bash
               run: |
