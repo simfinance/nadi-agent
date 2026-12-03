@@ -538,10 +538,6 @@ func atomicRootFile(pathname string, content []byte, mode os.FileMode, expectedU
 
 	defer os.RemoveAll(temporaryDirectory)
 
-	if err := os.Chown(temporaryDirectory, int(expectedUID), 0); err != nil {
-		return err
-	}
-
 	if err := os.Chmod(temporaryDirectory, 0700); err != nil {
 		return err
 	}
@@ -563,10 +559,6 @@ func atomicRootFile(pathname string, content []byte, mode os.FileMode, expectedU
 	}
 
 	if err := file.Close(); err != nil {
-		return err
-	}
-
-	if err := os.Chown(temporaryPath, int(expectedUID), 0); err != nil {
 		return err
 	}
 
