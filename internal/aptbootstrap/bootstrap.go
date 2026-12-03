@@ -885,17 +885,36 @@ func validateOpenPGPKeyring(content []byte) error {
 
 func atomicRootFile(pathname string, content []byte, mode os.FileMode, expectedUID uint32) error {
 	parent := filepath.Dir(pathname)
+
 	if err := validateTrustedParents(parent, expectedUID); err != nil {
 		return fmt.Errorf("trusted parent directory validation failed: %w", err)
+	}
+
+	metadata, err := os.Lstat(parent)
+	if err != nil {
+		return err
+	}
+
+	if metadata.Mode()&os.ModeSymlink != 0 || !metadata.IsDir() {
+		return errors.New("APT trust destination parent must be a real directory")
 	}
 
 	temporaryDirectory, err := os.MkdirTemp(parent, ".nadi-trust-")
 	if err != nil {
 		return err
 	}
+
 	defer os.RemoveAll(temporaryDirectory)
 
-	temporaryPath := filepath.Join(temporaryDirectory, path.Base(pathname))
+	if err := os.Chown(temporaryDirectory, int(expectedUID), 0); err != nil {
+		return err
+	}
+
+	if err := os.Chmod(temporaryDirectory, 0700); err != nil {
+		return err
+	}
+
+	temporaryPath := filepath.Join(temporaryDirectory, filepath.Base(pathname))
 	file, err := os.OpenFile(temporaryPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err
@@ -928,15 +947,14 @@ func atomicRootFile(pathname string, content []byte, mode os.FileMode, expectedU
 	}
 
 	directory, err := os.Open(parent)
-	if err == nil {
-		err = directory.Sync()
-		directory.Close()
-	}
 	if err != nil {
 		return err
 	}
 
-	return nil
+	err = directory.Sync()
+	directory.Close()
+
+	return err
 }
 
 func (b *Bootstrap) validateAPTTrustConfiguration() error {
