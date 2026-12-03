@@ -394,6 +394,84 @@ func TestValidateAPTSourceDefinitionRejectsAdditionalLines(t *testing.T) {
 	}
 }
 
+
+func TestInstallAPTTrustConfigurationRejectsUntrustedDigests(t *testing.T) {
+	root := createTrustedTestDirectory(t)
+	keyringPath := filepath.Join(root, "nadi-archive-keyring.gpg")
+	sourcePath := filepath.Join(root, "nadi.list")
+	keyring := bytes.Repeat([]byte{0x99}, 128)
+	source := []byte("deb [signed-by=" + keyringPath + "] https://simfinance.github.io/nadi-agent/apt rc main\n")
+
+	bootstrap, err := New(Config{
+		EffectiveUID: func() int { return 0 },
+		ExpectedUID: 0,
+		SourceList: sourcePath,
+		Keyring: keyringPath,
+		ListsDirectory: filepath.Join(root, "lists"),
+		CacheDirectory: filepath.Join(root, "cache"),
+		AptGet: "/usr/bin/apt-get",
+		DpkgQuery: "/usr/bin/dpkg-query",
+		Dpkg: "/usr/bin/dpkg",
+		Helper: filepath.Join(root, "helper"),
+	})
+	if err != nil {
+		t.Fatalf("create bootstrap: %v", err)
+	}
+
+	manifest := provision.ReleaseManifest{
+		Version: "0.7.6-rc.1",
+		HostBootstrap: &provision.HostBootstrap{
+			Keyring: provision.ReleaseAsset{SHA256: strings.Repeat("a", 64)},
+			Source: provision.ReleaseAsset{SHA256: strings.Repeat("b", 64)},
+		},
+	}
+
+	artifact := provision.ReleaseArtifact{
+		SHA256: strings.Repeat("c", 64),
+	}
+
+	if err := bootstrap.installAPTTrustConfiguration(manifest, artifact, []byte("binary"), keyring, source); err == nil {
+		t.Fatal("untrusted bootstrap digest must be rejected")
+	}
+
+	if _, err := os.Lstat(keyringPath); !os.IsNotExist(err) {
+		t.Fatal("keyring must not be written when the bundle digest is invalid")
+	}
+}
+
+func TestAtomicRootFileWritesExpectedModeAndContent(t *testing.T) {
+	root := createTrustedTestDirectory(t)
+	parent := filepath.Join(root, "trusted")
+	if err := os.Mkdir(parent, 0755); err != nil {
+		t.Fatalf("create parent: %v", err)
+	}
+
+	path := filepath.Join(parent, "nadi.list")
+	content := []byte("trusted content\n")
+	if err := atomicRootFile(path, content, 0644, uint32(os.Geteuid())); err != nil {
+		t.Fatalf("atomic write: %v", err)
+	}
+
+	actual, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read file: %v", err)
+	}
+
+	if !bytes.Equal(actual, content) {
+		t.Fatal("atomic write content mismatch")
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat file: %v", err)
+	}
+
+	if info.Mode().Perm() != 0644 {
+		t.Fatalf("file mode = %04o, want 0644", info.Mode().Perm())
+	}
+}
+
+
 func createTrustedTestDirectory(t *testing.T) string {
 	t.Helper()
 
