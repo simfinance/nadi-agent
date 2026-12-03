@@ -157,17 +157,17 @@ jobs:
                           nadi-apt-bootstrap-linux-amd64 \
                           nadi-apt-bootstrap-linux-arm64 \
                           nadi-archive-keyring.gpg \
-                          > SHA256SUMS
+                          > nadi-host-bootstrap-SHA256SUMS
                   )
 
                   gpg --homedir "$gpg_home" --batch --yes \
                       --local-user "$NADI_APT_SIGNING_FINGERPRINT" \
                       --detach-sign \
-                      --output dist/host-bootstrap/SHA256SUMS.asc \
-                      dist/host-bootstrap/SHA256SUMS
+                      --output dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS.asc \
+                      dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS
 
                   gpgv --keyring dist/host-bootstrap/nadi-archive-keyring.gpg \
-                      dist/host-bootstrap/SHA256SUMS.asc \
+                      dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS.asc \
                       dist/host-bootstrap/SHA256SUMS
 
             - name: Write trusted bootstrap build information
@@ -188,7 +188,7 @@ jobs:
                       printf 'source_commit=%s\n' "$source_commit"
                       printf 'apt_archive_key_fingerprint=%s\n' "$NADI_APT_SIGNING_FINGERPRINT"
                       printf 'signature_status=OPENPGP_SIGNED_SHA256SUMS\n'
-                  } > dist/host-bootstrap/BUILD-INFO.txt
+                  } > dist/host-bootstrap/nadi-host-bootstrap-BUILD-INFO.txt
 
             - name: Publish signed bootstrap assets to the selected GitHub Release
               env:
@@ -213,9 +213,9 @@ jobs:
                       nadi-apt-bootstrap-linux-amd64 \
                       nadi-apt-bootstrap-linux-arm64 \
                       nadi-archive-keyring.gpg \
-                      SHA256SUMS \
-                      SHA256SUMS.asc \
-                      BUILD-INFO.txt; do
+                      nadi-host-bootstrap-SHA256SUMS \
+                      nadi-host-bootstrap-SHA256SUMS.asc \
+                      nadi-host-bootstrap-BUILD-INFO.txt; do
                       if ! jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/nadi-published-assets.json" >/dev/null; then
                           printf 'Published bootstrap asset is missing: %s\n' "$asset" >&2
                           exit 1
