@@ -1,0 +1,223 @@
+name: Publish trusted NADI host bootstrap bundle
+
+on:
+    workflow_dispatch:
+        inputs:
+            release_tag:
+                description: Existing Agent GitHub Release to receive the bootstrap assets
+                required: true
+                type: string
+            source_ref:
+                description: Trusted Agent source ref containing the bootstrap implementation
+                required: true
+                default: main
+                type: string
+
+permissions:
+    contents: read
+
+concurrency:
+    group: nadi-host-bootstrap-publish
+    cancel-in-progress: false
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        environment: nadi-package-publishing
+        permissions:
+            contents: write
+        env:
+            NADI_APT_SIGNING_FINGERPRINT: \${{ vars.NADI_APT_SIGNING_FINGERPRINT }}
+        steps:
+            - name: Check out trusted bootstrap source
+              uses: actions/checkout@v4
+              with:
+                  ref: \${{ inputs.source_ref }}
+
+            - name: Validate target release and signing configuration
+              env:
+                  GH_TOKEN: \${{ github.token }}
+                  RELEASE_TAG: \${{ inputs.release_tag }}
+                  SOURCE_REF: \${{ inputs.source_ref }}
+                  NADI_APT_SIGNING_PRIVATE_KEY_B64: \${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  if ! printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?([+][0-9A-Za-z.-]+)?$'; then
+                      printf 'Release tag is malformed.\n' >&2
+                      exit 1
+                  fi
+
+                  if [ "$SOURCE_REF" != "main" ] && ! printf '%s' "$SOURCE_REF" | grep -Eq '^[a-fA-F0-9]{40}$'; then
+                      printf 'Source ref must be main or an exact 40-character commit SHA.\n' >&2
+                      exit 1
+                  fi
+
+                  if [ -z "\${NADI_APT_SIGNING_PRIVATE_KEY_B64:-}" ] || [ -z "\${NADI_APT_SIGNING_FINGERPRINT:-}" ]; then
+                      printf 'Protected APT archive signing configuration is missing.\n' >&2
+                      exit 1
+                  fi
+
+                  gh release view "$RELEASE_TAG" --json tagName,isDraft,assets > "$RUNNER_TEMP/nadi-target-release.json"
+
+                  if ! jq -e --arg tag "$RELEASE_TAG" '.tagName == $tag and .isDraft == false' "$RUNNER_TEMP/nadi-target-release.json" >/dev/null; then
+                      printf 'Target GitHub Release is missing, draft, or has an unexpected tag.\n' >&2
+                      exit 1
+                  fi
+
+                  release_version="\${RELEASE_TAG#v}"
+
+                  for architecture in amd64 arm64; do
+                      package_name="nadi-provision-helper_\${release_version}_\${architecture}.deb"
+                      signature_name="\${package_name}.sig"
+
+                      if ! jq -e --arg name "$package_name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/nadi-target-release.json" >/dev/null ||
+                          ! jq -e --arg name "$signature_name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/nadi-target-release.json" >/dev/null; then
+                          printf 'Target release is missing a signed helper package for %s.\n' "$architecture" >&2
+                          exit 1
+                      fi
+                  done
+
+            - name: Set up Go
+              uses: actions/setup-go@v5
+              with:
+                  go-version: "1.23.x"
+
+            - name: Test trusted bootstrap source
+              run: |
+                  set -euo pipefail
+                  go test ./...
+                  go vet ./...
+
+            - name: Build architecture-specific APT bootstrap binaries
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  mkdir -p dist/host-bootstrap
+
+                  for architecture in amd64 arm64; do
+                      GOOS=linux GOARCH="$architecture" CGO_ENABLED=0 \
+                          go build -trimpath -ldflags="-s -w" \
+                          -o "dist/host-bootstrap/nadi-apt-bootstrap-linux-$architecture" \
+                          ./cmd/nadi-apt-bootstrap
+
+                      chmod 0755 "dist/host-bootstrap/nadi-apt-bootstrap-linux-$architecture"
+                  done
+
+            - name: Export dedicated APT archive public key and sign bootstrap checksums
+              env:
+                  NADI_APT_SIGNING_PRIVATE_KEY_B64: \${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  gpg_home="$RUNNER_TEMP/nadi-bootstrap-gnupg"
+                  install -d -m 0700 "$gpg_home"
+
+                  printf '%s' "$NADI_APT_SIGNING_PRIVATE_KEY_B64" \
+                      | base64 --decode > "$RUNNER_TEMP/nadi-apt-signing-private.asc"
+                  chmod 0600 "$RUNNER_TEMP/nadi-apt-signing-private.asc"
+
+                  gpg --homedir "$gpg_home" --batch --import "$RUNNER_TEMP/nadi-apt-signing-private.asc"
+
+                  actual_fingerprint="$(
+                      gpg --homedir "$gpg_home" --batch --with-colons \
+                          --fingerprint "$NADI_APT_SIGNING_FINGERPRINT" \
+                          | awk -F: '$1 == "fpr" { print $10; exit }'
+                  )"
+
+                  if [ "$actual_fingerprint" != "$NADI_APT_SIGNING_FINGERPRINT" ]; then
+                      printf 'Imported APT archive key does not match the configured fingerprint.\n' >&2
+                      exit 1
+                  fi
+
+                  gpg --homedir "$gpg_home" --batch --export "$NADI_APT_SIGNING_FINGERPRINT" \
+                      > dist/host-bootstrap/nadi-archive-keyring.gpg
+
+                  if [ ! -s dist/host-bootstrap/nadi-archive-keyring.gpg ]; then
+                      printf 'Exported APT archive public keyring is empty.\n' >&2
+                      exit 1
+                  fi
+
+                  exported_fingerprint="$(
+                      gpg --batch --show-keys --with-colons dist/host-bootstrap/nadi-archive-keyring.gpg \
+                          | awk -F: '$1 == "fpr" { print $10; exit }'
+                  )"
+
+                  if [ "$exported_fingerprint" != "$NADI_APT_SIGNING_FINGERPRINT" ]; then
+                      printf 'Exported APT archive keyring fingerprint mismatch.\n' >&2
+                      exit 1
+                  fi
+
+                  (
+                      cd dist/host-bootstrap
+                      sha256sum \
+                          nadi-apt-bootstrap-linux-amd64 \
+                          nadi-apt-bootstrap-linux-arm64 \
+                          nadi-archive-keyring.gpg \
+                          > SHA256SUMS
+                  )
+
+                  gpg --homedir "$gpg_home" --batch --yes \
+                      --local-user "$NADI_APT_SIGNING_FINGERPRINT" \
+                      --detach-sign \
+                      --output dist/host-bootstrap/SHA256SUMS.asc \
+                      dist/host-bootstrap/SHA256SUMS
+
+                  gpgv --keyring dist/host-bootstrap/nadi-archive-keyring.gpg \
+                      dist/host-bootstrap/SHA256SUMS.asc \
+                      dist/host-bootstrap/SHA256SUMS
+
+            - name: Write trusted bootstrap build information
+              env:
+                  RELEASE_TAG: \${{ inputs.release_tag }}
+                  SOURCE_REF: \${{ inputs.source_ref }}
+                  NADI_APT_SIGNING_FINGERPRINT: \${{ vars.NADI_APT_SIGNING_FINGERPRINT }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  source_commit="$(git rev-parse HEAD)"
+
+                  {
+                      printf 'product=nadi-agent-host-bootstrap\n'
+                      printf 'release_tag=%s\n' "$RELEASE_TAG"
+                      printf 'source_ref=%s\n' "$SOURCE_REF"
+                      printf 'source_commit=%s\n' "$source_commit"
+                      printf 'apt_archive_key_fingerprint=%s\n' "$NADI_APT_SIGNING_FINGERPRINT"
+                      printf 'signature_status=OPENPGP_SIGNED_SHA256SUMS\n'
+                  } > dist/host-bootstrap/BUILD-INFO.txt
+
+            - name: Publish signed bootstrap assets to the selected GitHub Release
+              env:
+                  GH_TOKEN: \${{ github.token }}
+                  RELEASE_TAG: \${{ inputs.release_tag }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  gh release upload "$RELEASE_TAG" \
+                      dist/host-bootstrap/nadi-apt-bootstrap-linux-amd64 \
+                      dist/host-bootstrap/nadi-apt-bootstrap-linux-arm64 \
+                      dist/host-bootstrap/nadi-archive-keyring.gpg \
+                      dist/host-bootstrap/SHA256SUMS \
+                      dist/host-bootstrap/SHA256SUMS.asc \
+                      dist/host-bootstrap/BUILD-INFO.txt \
+                      --clobber
+
+                  gh release view "$RELEASE_TAG" --json assets > "$RUNNER_TEMP/nadi-published-assets.json"
+
+                  for asset in \
+                      nadi-apt-bootstrap-linux-amd64 \
+                      nadi-apt-bootstrap-linux-arm64 \
+                      nadi-archive-keyring.gpg \
+                      SHA256SUMS \
+                      SHA256SUMS.asc \
+                      BUILD-INFO.txt; do
+                      if ! jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/nadi-published-assets.json" >/dev/null; then
+                          printf 'Published bootstrap asset is missing: %s\n' "$asset" >&2
+                          exit 1
+                      fi
+                  done
