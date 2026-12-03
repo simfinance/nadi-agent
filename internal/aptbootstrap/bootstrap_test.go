@@ -202,10 +202,10 @@ func TestInstallAPTTrustConfigurationVerifiesSignedAssetsBeforeWriting(t *testin
 		Keyring:        keyringPath,
 		ListsDirectory: filepath.Join(root, "lists"),
 		CacheDirectory: filepath.Join(root, "cache"),
-		AptGet:       "/usr/bin/apt-get",
-		DpkgQuery:    "/usr/bin/dpkg-query",
-		Dpkg:         "/usr/bin/dpkg",
-		Helper:       filepath.Join(root, "helper"),
+		AptGet:         "/usr/bin/apt-get",
+		DpkgQuery:      "/usr/bin/dpkg-query",
+		Dpkg:           "/usr/bin/dpkg",
+		Helper:         filepath.Join(root, "helper"),
 	})
 	if err != nil {
 		t.Fatalf("create bootstrap: %v", err)
@@ -254,16 +254,16 @@ func TestInstallAPTTrustConfigurationRejectsChangedBundleAsset(t *testing.T) {
 	}
 
 	bootstrap, err := New(Config{
-		EffectiveUID:  func() int { return 0 },
+		EffectiveUID:   func() int { return 0 },
 		ExpectedUID:    uint32(os.Geteuid()),
 		SourceList:     filepath.Join(root, "nadi.list"),
 		Keyring:        filepath.Join(root, "nadi-archive-keyring.gpg"),
 		ListsDirectory: filepath.Join(root, "lists"),
 		CacheDirectory: filepath.Join(root, "cache"),
-		AptGet:        "/usr/bin/apt-get",
-		DpkgQuery:     "/usr/bin/dpkg-query",
-		Dpkg:          "/usr/bin/dpkg",
-		Helper:        filepath.Join(root, "helper"),
+		AptGet:         "/usr/bin/apt-get",
+		DpkgQuery:      "/usr/bin/dpkg-query",
+		Dpkg:           "/usr/bin/dpkg",
+		Helper:         filepath.Join(root, "helper"),
 	})
 	if err != nil {
 		t.Fatalf("create bootstrap: %v", err)
