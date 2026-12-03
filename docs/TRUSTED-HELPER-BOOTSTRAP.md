@@ -1,6 +1,6 @@
 # Trusted Provisioning Helper Bootstrap Boundary
 
-Status: The fixed APT bootstrap executable and its unit tests are implemented in this branch. The signed release-candidate NADI APT repository and helper packages are published. Infrastructure deployment of the initial root-owned bootstrap executable, APT source, and archive keyring, plus disposable-host integration, remain production release gates.
+Status: The fixed APT bootstrap executable and its unit tests are implemented. The signed release-candidate NADI APT repository and helper packages are published. A manual workflow now builds the architecture-specific host bootstrap binaries, exports the dedicated APT public keyring, and publishes an OpenPGP-signed checksum manifest. Publishing that bundle and deploying it through trusted infrastructure to disposable hosts remain production release gates.
 
 ## Fixed executable contracts
 
@@ -33,6 +33,8 @@ Both requests are bounded JSON documents on standard input. Neither executable a
 ## Trust model and infrastructure prerequisites
 
 The application deployment user cannot install a root-owned executable by itself. Composer scripts must never cross the privileged boundary. Infrastructure therefore provisions the following trust components once through its trusted host-management channel:
+
+The repository also includes the manual workflow `.github/workflows/publish-host-bootstrap.yml`. It builds AMD64 and ARM64 bootstrap binaries from a trusted source ref, exports the dedicated OpenPGP APT archive public keyring from the protected signing environment, creates `SHA256SUMS`, and signs that manifest with the archive key before attaching all bundle assets to an existing Agent GitHub Release. The Ansible role verifies the detached signature and signer fingerprint, checks every bundle digest, and only then installs root-owned files. The release assets are not trusted by location alone; the pinned archive-key fingerprint remains the trust anchor.
 
 The repository now includes an Ansible role at `infrastructure/ansible/roles/nadi-agent-host-bootstrap` for this host-management step. It accepts controller-local bootstrap and OpenPGP keyring artifacts only when their SHA-256 digests and the archive key fingerprint are pinned in protected inventory. It installs the three fixed trust components with root ownership and fixed modes, then verifies the installed digests. The role intentionally does not create a NADI-specific sudoers file or install/enroll the Agent.
 
