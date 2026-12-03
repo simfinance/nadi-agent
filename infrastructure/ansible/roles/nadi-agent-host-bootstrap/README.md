@@ -12,6 +12,26 @@ monitoring activation, or modify firewall/network policy. It does not create
 NADI-specific sudoers rules. A deployment account with ordinary host-approved
 sudo rights can authorize the later Artisan operation interactively.
 
+## Publishing the bundle
+
+Use the manual GitHub Actions workflow `.github/workflows/publish-host-bootstrap.yml`
+with the existing Agent release tag (for example `v0.7.6-rc.1`) and trusted
+source ref `main` or an exact commit SHA. The workflow publishes these
+additional, uniquely named release assets without replacing the Agent
+`BUILD-INFO.txt` or `SHA256SUMS` assets:
+
+- `nadi-apt-bootstrap-linux-amd64`
+- `nadi-apt-bootstrap-linux-arm64`
+- `nadi-archive-keyring.gpg`
+- `nadi-host-bootstrap-SHA256SUMS`
+- `nadi-host-bootstrap-SHA256SUMS.asc`
+- `nadi-host-bootstrap-BUILD-INFO.txt`
+
+The workflow signs the checksum manifest with the protected APT archive
+signing key. Download the complete bundle to the Ansible controller's
+artifact directory; do not place the private signing key on the controller
+or target host.
+
 ## Trust boundary
 
 Run this role only through an already trusted infrastructure-management
