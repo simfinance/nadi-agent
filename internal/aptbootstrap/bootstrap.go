@@ -41,9 +41,12 @@ const (
 )
 
 type Request struct {
-	ProtocolVersion int    `json:"protocol_version"`
-	ManifestBase64  string `json:"manifest_base64"`
-	SignatureBase64 string `json:"signature_base64"`
+	ProtocolVersion       int    `json:"protocol_version"`
+	ManifestBase64        string `json:"manifest_base64"`
+	SignatureBase64       string `json:"signature_base64"`
+	BootstrapBinaryBase64 string `json:"bootstrap_binary_base64"`
+	KeyringBase64         string `json:"keyring_base64"`
+	SourceBase64          string `json:"source_base64"`
 }
 
 type Result struct {
@@ -141,6 +144,7 @@ func New(config Config) (*Bootstrap, error) {
 		"APT executable":  config.AptGet,
 		"dpkg-query":      config.DpkgQuery,
 		"dpkg executable": config.Dpkg,
+		"gpgv executable": "/usr/bin/gpgv",
 		"helper path":     config.Helper,
 	} {
 		if path == "" || !filepath.IsAbs(path) {
@@ -177,6 +181,30 @@ func (b *Bootstrap) Run(ctx context.Context, input io.Reader) (Result, error) {
 
 	artifact, err := provision.SelectReleaseArtifact(manifest, runtime.GOARCH)
 	if err != nil {
+		return Result{}, err
+	}
+
+	bootstrapArtifact, err := provision.SelectHostBootstrapArtifact(manifest, runtime.GOARCH)
+	if err != nil {
+		return Result{}, err
+	}
+
+	bootstrapBinary, err := base64.StdEncoding.DecodeString(request.BootstrapBinaryBase64)
+	if err != nil || len(bootstrapBinary) == 0 || len(bootstrapBinary) > 64<<20 {
+		return Result{}, errors.New("host bootstrap binary payload is invalid")
+	}
+
+	keyring, err := base64.StdEncoding.DecodeString(request.KeyringBase64)
+	if err != nil || len(keyring) == 0 || len(keyring) > maximumKeyringBytes {
+		return Result{}, errors.New("host bootstrap APT keyring payload is invalid")
+	}
+
+	source, err := base64.StdEncoding.DecodeString(request.SourceBase64)
+	if err != nil || len(source) == 0 || len(source) > maximumSourceBytes {
+		return Result{}, errors.New("host bootstrap APT source payload is invalid")
+	}
+
+	if err := b.installAPTTrustConfiguration(manifest, bootstrapArtifact, bootstrapBinary, keyring, source); err != nil {
 		return Result{}, err
 	}
 
@@ -276,8 +304,9 @@ func decodeRequest(input io.Reader) (Request, error) {
 		return Request{}, errors.New("unsupported bootstrap request protocol version")
 	}
 
-	if request.ManifestBase64 == "" || request.SignatureBase64 == "" {
-		return Request{}, errors.New("bootstrap request is missing signed release material")
+	if request.ManifestBase64 == "" || request.SignatureBase64 == "" ||
+		request.BootstrapBinaryBase64 == "" || request.KeyringBase64 == "" || request.SourceBase64 == "" {
+		return Request{}, errors.New("bootstrap request is missing signed release or host trust material")
 	}
 
 	return request, nil
