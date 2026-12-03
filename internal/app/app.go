@@ -15,6 +15,7 @@ import (
 	"nadi-agent/internal/appspool"
 	"nadi-agent/internal/config"
 	"nadi-agent/internal/control"
+	"nadi-agent/internal/handoff"
 	"nadi-agent/internal/identity"
 	"nadi-agent/internal/logdedupe"
 	"nadi-agent/internal/nginxlogs"
@@ -35,9 +36,17 @@ type App struct {
 	applicationSpool   *appspool.Store
 	telemetrySender    *telemetry.Sender
 	logDedupe          *logdedupe.Store
+	handoffClient      *handoff.Client
 }
 
 func New(cfg config.Config, logger *slog.Logger) *App {
+	socketPath := cfg.HandoffSocketPath
+	if socketPath == "" {
+		socketPath = "/run/nadi/credential-handoff.sock"
+	}
+
+	handoffClient, _ := handoff.NewClient(socketPath, 2*time.Second)
+
 	return &App{
 		config: cfg,
 		logger: logger,
@@ -48,6 +57,7 @@ func New(cfg config.Config, logger *slog.Logger) *App {
 		),
 		serverMetrics:      servermetrics.NewCollector(),
 		applicationMetrics: appmonitor.NewCollector(cfg.HTTPTimeout),
+		handoffClient:      handoffClient,
 	}
 }
 
@@ -58,13 +68,13 @@ func (a *App) Run(ctx context.Context) error {
 	}
 	defer store.Close()
 
-	telemetrySpool, err := spool.Open(filepath.Join(a.config.StateDir, "spool"), spool.DefaultMaxBytes, spool.DefaultMaxRecords)
+	telemetrySpool, err := spool.Open(filepath.Join(filepath.Dir(a.config.StateDir), "spool"), spool.DefaultMaxBytes, spool.DefaultMaxRecords)
 	if err != nil {
 		return fmt.Errorf("initialize telemetry spool: %w", err)
 	}
 	a.telemetrySpool = telemetrySpool
 
-	applicationSpool, err := appspool.Open(filepath.Join(a.config.StateDir, "spool", "applications"), appspool.DefaultMaxBytes, appspool.DefaultMaxRecords)
+	applicationSpool, err := appspool.Open(filepath.Join(filepath.Dir(a.config.StateDir), "spool", "applications"), appspool.DefaultMaxBytes, appspool.DefaultMaxRecords)
 	if err != nil {
 		return fmt.Errorf("initialize per-application telemetry spool: %w", err)
 	}
@@ -93,7 +103,7 @@ func (a *App) Run(ctx context.Context) error {
 
 	telemetrySender, err := telemetry.NewSender(
 		a.config.CentralURL,
-		filepath.Join(a.config.StateDir, "telemetry-delivery"),
+		filepath.Join(filepath.Dir(a.config.StateDir), "spool", "telemetry-delivery"),
 		a.config.HTTPTimeout,
 	)
 	if err != nil {
@@ -246,6 +256,9 @@ func (a *App) runControlPoll(ctx context.Context, store *state.Store, agentState
 				a.logger.Error("Unable to reload local state for Runtime Activation Gate; monitoring remains disabled", "error", stateErr)
 			} else {
 				serverMetricsAllowed, gateDecisions := a.evaluateRuntimeGates(latestState, pollData, time.Now().UTC())
+				if err := a.publishBridgeHandoff(store, &latestState, pollData, gateDecisions); err != nil {
+					a.logger.Warn("Bridge local handoff remains pending; Bridge authorization will fail closed", "error", err)
+				}
 				a.collectApplicationMetrics(ctx, latestState, gateDecisions)
 				if serverMetricsAllowed {
 					a.collectServerMetrics(latestState)
@@ -337,8 +350,16 @@ collectionLoop:
 	for _, application := range agentState.Applications {
 		decision, found := decisions[application.ApplicationID]
 		if !found || !decision.Enabled {
+			if err := a.applicationSpool.Clear(application.ApplicationID); err != nil {
+				a.logger.Error(
+					"Application telemetry spool could not be cleared after the Activation Gate closed",
+					"application_id", application.ApplicationID,
+					"error", err,
+				)
+				continue
+			}
 			a.logger.Debug(
-				"Application collection remains stopped while Activation Gate is closed; durable spool is retained",
+				"Application collection and its local telemetry spool are stopped while the Activation Gate is closed",
 				"application_id", application.ApplicationID,
 			)
 			continue
@@ -350,16 +371,43 @@ collectionLoop:
 		}
 
 		if !hasApplicationMonitoringCapability(capabilities) {
+			if err := a.applicationSpool.Clear(application.ApplicationID); err != nil {
+				a.logger.Error(
+					"Application telemetry spool could not be cleared because no monitoring capability is granted",
+					"application_id", application.ApplicationID,
+					"error", err,
+				)
+				continue
+			}
 			a.logger.Debug(
-				"Application collection skipped because no supported monitoring capability is granted; durable spool is retained",
+				"Application collection and its local telemetry spool are stopped because no monitoring capability is granted",
 				"application_id", application.ApplicationID,
 			)
 			continue
 		}
 
+		cleared, err := a.applicationSpool.ClearUnlessGrant(application.ApplicationID, decision.GrantID)
+		if err != nil {
+			a.logger.Error(
+				"Application telemetry spool grant validation failed; collection remains stopped",
+				"application_id", application.ApplicationID,
+				"error", err,
+			)
+			continue
+		}
+		if cleared {
+			a.logger.Info(
+				"Application telemetry from a previous Activation Grant was discarded",
+				"application_id", application.ApplicationID,
+				"grant_id", decision.GrantID,
+			)
+		}
+
 		if !hasCapability(capabilities, appmonitor.CapabilityApplicationMetrics) &&
 			!hasCapability(capabilities, appmonitor.CapabilityApplicationLogs) &&
-			!hasCapability(capabilities, appmonitor.CapabilityDatabaseMonitoring) {
+			!hasCapability(capabilities, appmonitor.CapabilityDatabaseMonitoring) &&
+			!hasCapability(capabilities, appmonitor.CapabilityQueueMonitoring) &&
+			!hasCapability(capabilities, appmonitor.CapabilitySchedulerMonitoring) {
 			a.logger.Info(
 				"Application collection skipped because the granted Bridge telemetry capabilities are unsupported",
 				"application_id", application.ApplicationID,
@@ -434,10 +482,11 @@ collectionLoop:
 					}
 				}
 			}
-			record, err := a.applicationSpool.Append(
+			record, err := a.applicationSpool.AppendForGrant(
 				agentState.CentralServerID,
 				agentState.CentralAgentID,
 				application.ApplicationID,
+				decision.GrantID,
 				snapshot,
 			)
 			if err != nil {

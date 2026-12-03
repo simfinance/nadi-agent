@@ -1,0 +1,23 @@
+---
+galaxy_info:
+  role_name: nadi_agent_host_bootstrap
+  author: NADI
+  description: Provision the trusted root-owned NADI Agent APT bootstrap prerequisites.
+  license: proprietary
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - nadi
+    - agent
+    - bootstrap
+    - apt
+
+dependencies: []

@@ -1,0 +1,237 @@
+name: Publish signed NADI APT repository
+
+on:
+    workflow_dispatch:
+        inputs:
+            release_tag:
+                description: Existing signed GitHub release tag (for example v0.7.6-rc.1)
+                required: true
+                type: string
+            channel:
+                description: Channel of the selected release; both repository channels are published together
+                required: true
+                type: choice
+                options:
+                    - rc
+                    - stable
+
+permissions:
+    contents: read
+
+concurrency:
+    group: nadi-apt-pages-publish
+    cancel-in-progress: false
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        environment: nadi-package-publishing
+        permissions:
+            contents: read
+        env:
+            NADI_APT_SIGNING_FINGERPRINT: ${{ vars.NADI_APT_SIGNING_FINGERPRINT }}
+        steps:
+            - name: Check out publisher code
+              uses: actions/checkout@v4
+
+            - name: Validate release input and signing configuration
+              env:
+                  RELEASE_TAG: ${{ inputs.release_tag }}
+                  CHANNEL: ${{ inputs.channel }}
+                  NADI_APT_SIGNING_PRIVATE_KEY_B64: ${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  if ! printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?([+][0-9A-Za-z.-]+)?$'; then
+                      printf 'Release tag is malformed.\n' >&2
+                      exit 1
+                  fi
+
+                  case "$CHANNEL" in
+                      rc)
+                          if ! printf '%s' "$RELEASE_TAG" | grep -Eq -- '-'; then
+                              printf 'The rc channel requires a prerelease tag.\n' >&2
+                              exit 1
+                          fi
+                          ;;
+                      stable)
+                          if printf '%s' "$RELEASE_TAG" | grep -Eq -- '-'; then
+                              printf 'The stable channel does not accept prerelease tags.\n' >&2
+                              exit 1
+                          fi
+                          ;;
+                      *)
+                          printf 'Unsupported APT channel.\n' >&2
+                          exit 1
+                          ;;
+                  esac
+
+                  for variable_name in NADI_APT_SIGNING_PRIVATE_KEY_B64 NADI_APT_SIGNING_FINGERPRINT; do
+                      if [ -z "${!variable_name:-}" ]; then
+                          printf 'Required signing configuration is missing: %s\n' "$variable_name" >&2
+                          exit 1
+                      fi
+                  done
+
+            - name: Install repository tooling
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install --yes --no-install-recommends apt-utils gnupg
+
+            - name: Download signed helper packages from all published releases
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  RELEASE_TAG: ${{ inputs.release_tag }}
+                  CHANNEL: ${{ inputs.channel }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,tagName > "$RUNNER_TEMP/selected-release.json"
+                  if ! jq -e --arg tag "$RELEASE_TAG" '.isDraft == false and .tagName == $tag' "$RUNNER_TEMP/selected-release.json" >/dev/null; then
+                      printf 'Selected release is missing, draft, or has an unexpected tag.\n' >&2
+                      exit 1
+                  fi
+
+                  if [ "$CHANNEL" = "rc" ] && ! jq -e '.isPrerelease == true' "$RUNNER_TEMP/selected-release.json" >/dev/null; then
+                      printf 'RC channel requires a GitHub prerelease.\n' >&2
+                      exit 1
+                  fi
+
+                  if [ "$CHANNEL" = "stable" ] && jq -e '.isPrerelease == true' "$RUNNER_TEMP/selected-release.json" >/dev/null; then
+                      printf 'Stable channel rejects GitHub prereleases.\n' >&2
+                      exit 1
+                  fi
+
+                  gh release list --limit 1000 --json tagName,isPrerelease,isDraft > "$RUNNER_TEMP/releases.json"
+
+                  release_count="$(jq 'length' "$RUNNER_TEMP/releases.json")"
+                  if [ "$release_count" -ge 1000 ]; then
+                      printf 'Release history reached the API listing limit; refusing to publish an incomplete repository.\n' >&2
+                      exit 1
+                  fi
+
+                  selected_release_tags="$(jq -r --arg channel "$CHANNEL" '
+                      .[]
+                      | select(.isDraft == false)
+                      | select(if $channel == "rc" then .isPrerelease == true else .isPrerelease == false end)
+                      | .tagName
+                  ' "$RUNNER_TEMP/releases.json")"
+
+                  if ! printf '%s\n' "$selected_release_tags" | grep -Fxq "$RELEASE_TAG"; then
+                      printf 'Selected release is not part of the requested channel.\n' >&2
+                      exit 1
+                  fi
+
+                  package_root="$RUNNER_TEMP/nadi-helper-packages"
+                  mkdir -p "$package_root/rc" "$package_root/stable"
+
+                  for channel in rc stable; do
+                      channel_release_tags="$(jq -r --arg channel "$channel" '
+                          .[]
+                          | select(.isDraft == false)
+                          | select(if $channel == "rc" then .isPrerelease == true else .isPrerelease == false end)
+                          | .tagName
+                      ' "$RUNNER_TEMP/releases.json")"
+
+                      while IFS= read -r release_tag; do
+                          [ -n "$release_tag" ] || continue
+
+                          release_version="${release_tag#v}"
+                          gh release view "$release_tag" --json assets > "$RUNNER_TEMP/release-assets.json"
+
+                          helper_asset_count="$(jq '[.assets[] | select(.name | startswith("nadi-provision-helper_"))] | length' "$RUNNER_TEMP/release-assets.json")"
+                          if [ "$helper_asset_count" -eq 0 ]; then
+                              if [ "$release_tag" = "$RELEASE_TAG" ]; then
+                                  printf 'Selected release does not contain signed helper packages.\\n' >&2
+                                  exit 1
+                              fi
+
+                              printf 'Skipping pre-helper release %s.\\n' "$release_tag"
+                              continue
+                          fi
+
+                          for architecture in amd64 arm64; do
+                              package_name="nadi-provision-helper_${release_version}_${architecture}.deb"
+                              signature_name="$package_name.sig"
+
+                              if ! jq -e --arg name "$package_name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/release-assets.json" >/dev/null ||
+                                  ! jq -e --arg name "$signature_name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/release-assets.json" >/dev/null; then
+                                  printf 'Release %s has an incomplete helper package set for %s.\\n' "$release_tag" "$architecture" >&2
+                                  exit 1
+                              fi
+
+                              gh release download "$release_tag" --pattern "$package_name" --dir "$package_root/$channel"
+                              gh release download "$release_tag" --pattern "$signature_name" --dir "$package_root/$channel"
+                          done
+                      done <<< "$channel_release_tags"
+                  done
+
+            - name: Import isolated APT archive signing key
+              env:
+                  NADI_APT_SIGNING_PRIVATE_KEY_B64: ${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  gpg_home="$RUNNER_TEMP/nadi-apt-gnupg"
+                  install -d -m 0700 "$gpg_home"
+                  printf '%s' "$NADI_APT_SIGNING_PRIVATE_KEY_B64" | base64 --decode > "$RUNNER_TEMP/nadi-apt-signing-private.asc"
+                  chmod 0600 "$RUNNER_TEMP/nadi-apt-signing-private.asc"
+
+                  gpg --homedir "$gpg_home" --batch --import "$RUNNER_TEMP/nadi-apt-signing-private.asc"
+                  actual_fingerprint="$(gpg --homedir "$gpg_home" --batch --with-colons --fingerprint "$NADI_APT_SIGNING_FINGERPRINT" | awk -F: '$1 == "fpr" { print $10; exit }')"
+
+                  if [ "$actual_fingerprint" != "$NADI_APT_SIGNING_FINGERPRINT" ]; then
+                      printf 'Imported APT archive key does not match the configured fingerprint.\n' >&2
+                      exit 1
+                  fi
+
+                  echo "GNUPGHOME=$gpg_home" >> "$GITHUB_ENV"
+
+            - name: Build both signed APT channels
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  channel_output_root="$RUNNER_TEMP/nadi-channel-repositories"
+                  mkdir -p "$channel_output_root"
+
+                  for channel in rc stable; do
+                      package_directory="$RUNNER_TEMP/nadi-helper-packages/$channel"
+
+                      if [ -z "$(find "$package_directory" -maxdepth 1 -type f -name 'nadi-provision-helper_*.deb' -print -quit)" ]; then
+                          printf 'No published helper packages exist for channel %s; skipping it.\n' "$channel"
+                          continue
+                      fi
+
+                      bash scripts/build-apt-repository.sh \
+                          "$package_directory" \
+                          "$channel" \
+                          "$channel_output_root/$channel" \
+                          "$NADI_APT_SIGNING_FINGERPRINT"
+                  done
+
+                  bash scripts/publish-apt-repository.sh \
+                      "$channel_output_root" \
+                      "$RUNNER_TEMP/nadi-pages"
+
+            - name: Upload GitHub Pages artifact
+              uses: actions/upload-pages-artifact@v3
+              with:
+                  path: ${{ runner.temp }}/nadi-pages
+
+    deploy:
+        needs: build
+        runs-on: ubuntu-latest
+        permissions:
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - name: Deploy signed APT repository to GitHub Pages
+              id: deployment
+              uses: actions/deploy-pages@v4

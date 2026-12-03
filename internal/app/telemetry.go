@@ -33,16 +33,18 @@ func (a *App) deliverTelemetry(
 			if source.Kind == "server" &&
 				(source.Stream == "nginx_error_logs" && !a.config.SystemLogTelemetryEnabled ||
 					!serverStreamAllowed(decisions, source.Stream)) {
-				if err := a.telemetrySender.DiscardPending(); err != nil {
-					return fmt.Errorf("quarantine pending server telemetry after capability gate closed: %w", err)
+				if err := a.telemetrySender.PurgePending(); err != nil {
+					return fmt.Errorf("purge pending server telemetry after capability gate closed: %w", err)
 				}
 				return nil
 			}
 			if source.Kind == "application" &&
-				((source.Stream == "application_logs" && !a.config.LogTelemetryEnabled) ||
+				(source.GrantID == "" ||
+					source.GrantID != decisions[source.ApplicationID].GrantID ||
+					(source.Stream == "application_logs" && !a.config.LogTelemetryEnabled) ||
 					!applicationStreamAllowed(decisions, source.ApplicationID, source.Stream)) {
-				if err := a.telemetrySender.DiscardPending(); err != nil {
-					return fmt.Errorf("quarantine pending application telemetry after capability gate closed: %w", err)
+				if err := a.telemetrySender.PurgePending(); err != nil {
+					return fmt.Errorf("purge pending application telemetry after activation grant changed or capability gate closed: %w", err)
 				}
 				return nil
 			}
@@ -133,6 +135,12 @@ func (a *App) deliverTelemetry(
 		if hasCapability(decision.Capabilities, appmonitor.CapabilityApplicationLogs) {
 			maximumRecordsPerSnapshot += 100
 		}
+		if hasCapability(decision.Capabilities, appmonitor.CapabilityQueueMonitoring) {
+			maximumRecordsPerSnapshot++
+		}
+		if hasCapability(decision.Capabilities, appmonitor.CapabilitySchedulerMonitoring) {
+			maximumRecordsPerSnapshot++
+		}
 		if maximumRecordsPerSnapshot == 0 {
 			continue
 		}
@@ -147,10 +155,18 @@ func (a *App) deliverTelemetry(
 			return fmt.Errorf("read application telemetry spool for %s: %w", application.ApplicationID, err)
 		}
 		for _, record := range applicationRecords {
+			if record.GrantID == "" || record.GrantID != decision.GrantID {
+				if err := a.applicationSpool.Clear(application.ApplicationID); err != nil {
+					return fmt.Errorf("purge application telemetry after Activation Grant mismatch for %s: %w", application.ApplicationID, err)
+				}
+				return fmt.Errorf("application telemetry for %s belongs to a different Activation Grant and was discarded", application.ApplicationID)
+			}
+
 			inputCountBefore := len(inputs)
 			source := telemetry.Source{
 				Kind:          "application",
 				ApplicationID: record.ApplicationID,
+				GrantID:       record.GrantID,
 				EventID:       record.EventID,
 			}
 			applicationID := record.ApplicationID
@@ -185,6 +201,32 @@ func (a *App) deliverTelemetry(
 					CollectedAt:   record.Timestamp,
 					ApplicationID: &applicationID,
 					Data:          append(json.RawMessage(nil), record.Payload.Database.Data...),
+					Source:        source,
+				})
+			}
+
+			if hasCapability(decision.Capabilities, appmonitor.CapabilityQueueMonitoring) &&
+				record.Payload.Queue.Status == appmonitor.StatusAvailable &&
+				len(record.Payload.Queue.Data) > 0 {
+				inputs = append(inputs, telemetry.InputRecord{
+					Stream:        "queue_metrics",
+					ObservedAt:    record.Timestamp,
+					CollectedAt:   record.Timestamp,
+					ApplicationID: &applicationID,
+					Data:          append(json.RawMessage(nil), record.Payload.Queue.Data...),
+					Source:        source,
+				})
+			}
+
+			if hasCapability(decision.Capabilities, appmonitor.CapabilitySchedulerMonitoring) &&
+				record.Payload.Scheduler.Status == appmonitor.StatusAvailable &&
+				len(record.Payload.Scheduler.Data) > 0 {
+				inputs = append(inputs, telemetry.InputRecord{
+					Stream:        "scheduler_metrics",
+					ObservedAt:    record.Timestamp,
+					CollectedAt:   record.Timestamp,
+					ApplicationID: &applicationID,
+					Data:          append(json.RawMessage(nil), record.Payload.Scheduler.Data...),
 					Source:        source,
 				})
 			}
@@ -387,6 +429,7 @@ func buildApplicationLogInputs(record appspool.Record) ([]telemetry.InputRecord,
 			Source: telemetry.Source{
 				Kind:          "application",
 				ApplicationID: record.ApplicationID,
+				GrantID:       record.GrantID,
 				EventID:       record.EventID,
 			},
 		})

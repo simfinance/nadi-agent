@@ -1,0 +1,209 @@
+---
+- name: Validate NADI host bootstrap inputs
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == "Debian"
+      - ansible_distribution in ["Ubuntu", "Debian"]
+      - nadi_agent_apt_channel in ["rc", "stable"]
+      - nadi_agent_bootstrap_path == "/usr/libexec/nadi/nadi-apt-bootstrap"
+      - nadi_agent_apt_source_path == "/etc/apt/sources.list.d/nadi.list"
+      - nadi_agent_apt_keyring_path == "/usr/share/keyrings/nadi-archive-keyring.gpg"
+      - nadi_agent_apt_repository_url == "https://simfinance.github.io/nadi-agent/apt"
+      - nadi_agent_bootstrap_source | length > 0
+      - nadi_agent_bootstrap_sha256 is match("^[a-fA-F0-9]{64}$")
+      - nadi_agent_apt_keyring_source | length > 0
+      - nadi_agent_apt_keyring_sha256 is match("^[a-fA-F0-9]{64}$")
+      - nadi_agent_apt_keyring_fingerprint is match("^[A-Fa-f0-9]{40}$")
+      - nadi_agent_bootstrap_architecture in ["amd64", "arm64"]
+      - >-
+        (nadi_agent_bootstrap_architecture == "amd64" and ansible_architecture in ["x86_64", "amd64"])
+        or
+        (nadi_agent_bootstrap_architecture == "arm64" and ansible_architecture in ["aarch64", "arm64"])
+    fail_msg: >-
+      NADI host bootstrap requires Debian/Ubuntu, a supported architecture,
+      an explicit bootstrap binary and APT keyring, and their independently
+      pinned SHA-256 digests and OpenPGP fingerprint.
+
+- name: Inspect bootstrap binary on the trusted Ansible controller
+  ansible.builtin.stat:
+    path: "{{ nadi_agent_bootstrap_source }}"
+    follow: false
+    checksum_algorithm: sha256
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: nadi_agent_bootstrap_source_stat
+
+- name: Inspect APT archive keyring on the trusted Ansible controller
+  ansible.builtin.stat:
+    path: "{{ nadi_agent_apt_keyring_source }}"
+    follow: false
+    checksum_algorithm: sha256
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: nadi_agent_apt_keyring_source_stat
+
+- name: Verify trusted controller artifacts are regular files with pinned digests
+  ansible.builtin.assert:
+    that:
+      - nadi_agent_bootstrap_source_stat.stat.exists
+      - nadi_agent_bootstrap_source_stat.stat.isreg
+      - not nadi_agent_bootstrap_source_stat.stat.islnk
+      - nadi_agent_bootstrap_source_stat.stat.checksum | lower == nadi_agent_bootstrap_sha256 | lower
+      - nadi_agent_apt_keyring_source_stat.stat.exists
+      - nadi_agent_apt_keyring_source_stat.stat.isreg
+      - not nadi_agent_apt_keyring_source_stat.stat.islnk
+      - nadi_agent_apt_keyring_source_stat.stat.checksum | lower == nadi_agent_apt_keyring_sha256 | lower
+    fail_msg: "NADI bootstrap or archive keyring does not match the pinned controller-side artifact digest."
+  run_once: true
+
+- name: Inspect archive signing key fingerprint on the trusted Ansible controller
+  ansible.builtin.command:
+    argv:
+      - gpg
+      - --batch
+      - --show-keys
+      - --with-colons
+      - "{{ nadi_agent_apt_keyring_source }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: false
+  register: nadi_agent_apt_keyring_inspection
+
+- name: Verify archive signing key fingerprint
+  ansible.builtin.assert:
+    that:
+      - >-
+        nadi_agent_apt_keyring_inspection.stdout
+        is search('(?m)^fpr:[^\n]*' ~ nadi_agent_apt_keyring_fingerprint | upper ~ ':$')
+    fail_msg: "The supplied APT archive keyring does not contain the pinned OpenPGP fingerprint."
+  run_once: true
+
+- name: Inspect the existing NADI executable directory
+  ansible.builtin.stat:
+    path: /usr/libexec/nadi
+    follow: false
+  register: nadi_agent_exec_directory_stat
+
+- name: Reject an unsafe existing NADI executable directory
+  ansible.builtin.assert:
+    that:
+      - >-
+        not nadi_agent_exec_directory_stat.stat.exists
+        or
+        (
+          nadi_agent_exec_directory_stat.stat.isdir
+          and not nadi_agent_exec_directory_stat.stat.islnk
+          and nadi_agent_exec_directory_stat.stat.uid == 0
+          and nadi_agent_exec_directory_stat.stat.gid == 0
+          and nadi_agent_exec_directory_stat.stat.mode == "0755"
+        )
+    fail_msg: "Existing /usr/libexec/nadi must be a real root:root directory with mode 0755."
+
+- name: Inspect existing fixed bootstrap destination
+  ansible.builtin.stat:
+    path: "{{ nadi_agent_bootstrap_path }}"
+    follow: false
+  register: nadi_agent_bootstrap_destination_stat
+
+- name: Inspect existing fixed APT keyring destination
+  ansible.builtin.stat:
+    path: "{{ nadi_agent_apt_keyring_path }}"
+    follow: false
+  register: nadi_agent_apt_keyring_destination_stat
+
+- name: Reject symlinked or non-regular existing NADI trust files
+  ansible.builtin.assert:
+    that:
+      - >-
+        not nadi_agent_bootstrap_destination_stat.stat.exists
+        or
+        (
+          nadi_agent_bootstrap_destination_stat.stat.isreg
+          and not nadi_agent_bootstrap_destination_stat.stat.islnk
+        )
+      - >-
+        not nadi_agent_apt_keyring_destination_stat.stat.exists
+        or
+        (
+          nadi_agent_apt_keyring_destination_stat.stat.isreg
+          and not nadi_agent_apt_keyring_destination_stat.stat.islnk
+        )
+    fail_msg: "Existing NADI bootstrap and keyring destinations must be regular non-symlink files."
+
+- name: Ensure the fixed NADI executable directory exists
+  ansible.builtin.file:
+    path: /usr/libexec/nadi
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the verified root-owned APT bootstrap executable
+  ansible.builtin.copy:
+    src: "{{ nadi_agent_bootstrap_source }}"
+    dest: "{{ nadi_agent_bootstrap_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+    backup: false
+
+- name: Verify installed bootstrap executable digest and ownership
+  ansible.builtin.stat:
+    path: "{{ nadi_agent_bootstrap_path }}"
+    follow: false
+    checksum_algorithm: sha256
+  register: nadi_agent_bootstrap_installed_stat
+
+- name: Enforce installed bootstrap executable trust properties
+  ansible.builtin.assert:
+    that:
+      - nadi_agent_bootstrap_installed_stat.stat.exists
+      - nadi_agent_bootstrap_installed_stat.stat.isreg
+      - not nadi_agent_bootstrap_installed_stat.stat.islnk
+      - nadi_agent_bootstrap_installed_stat.stat.uid == 0
+      - nadi_agent_bootstrap_installed_stat.stat.gid == 0
+      - nadi_agent_bootstrap_installed_stat.stat.mode == "0755"
+      - nadi_agent_bootstrap_installed_stat.stat.checksum | lower == nadi_agent_bootstrap_sha256 | lower
+    fail_msg: "Installed NADI APT bootstrap failed its root ownership, mode, file type, or digest check."
+
+- name: Install the dedicated NADI APT archive keyring
+  ansible.builtin.copy:
+    src: "{{ nadi_agent_apt_keyring_source }}"
+    dest: "{{ nadi_agent_apt_keyring_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: false
+
+- name: Verify installed APT archive keyring digest and ownership
+  ansible.builtin.stat:
+    path: "{{ nadi_agent_apt_keyring_path }}"
+    follow: false
+    checksum_algorithm: sha256
+  register: nadi_agent_apt_keyring_installed_stat
+
+- name: Enforce installed APT archive keyring trust properties
+  ansible.builtin.assert:
+    that:
+      - nadi_agent_apt_keyring_installed_stat.stat.exists
+      - nadi_agent_apt_keyring_installed_stat.stat.isreg
+      - not nadi_agent_apt_keyring_installed_stat.stat.islnk
+      - nadi_agent_apt_keyring_installed_stat.stat.uid == 0
+      - nadi_agent_apt_keyring_installed_stat.stat.gid == 0
+      - nadi_agent_apt_keyring_installed_stat.stat.mode == "0644"
+      - nadi_agent_apt_keyring_installed_stat.stat.checksum | lower == nadi_agent_apt_keyring_sha256 | lower
+    fail_msg: "Installed NADI APT keyring failed its root ownership, mode, file type, or digest check."
+
+- name: Configure the single signed NADI APT repository source
+  ansible.builtin.copy:
+    dest: "{{ nadi_agent_apt_source_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: false
+    content: >-
+      deb [signed-by={{ nadi_agent_apt_keyring_path }}]
+      {{ nadi_agent_apt_repository_url }} {{ nadi_agent_apt_channel }} main
