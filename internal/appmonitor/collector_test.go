@@ -241,3 +241,48 @@ func TestEndpointURLAllowsOnlyTheKnownNestedApplicationLogsRoute(t *testing.T) {
 		t.Fatal("unknown nested Bridge routes must be rejected")
 	}
 }
+
+func TestCollectPreservesUnknownQueueAndSchedulerStatesInSuccessfulEnvelopes(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+
+		switch request.URL.Path {
+		case "/_nadi/v1/queue":
+			_, _ = writer.Write([]byte(`{"success":true,"data":{"status":"unknown","workers":{"running":0,"heartbeat":{"status":"missing"}}}}`))
+		case "/_nadi/v1/scheduler":
+			_, _ = writer.Write([]byte(`{"success":true,"data":{"status":"unknown","heartbeat":{"status":"missing"},"last_run":{"status":"unknown"}}}`))
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer server.Close()
+
+	collector := &Collector{client: server.Client()}
+	snapshot := collector.Collect(
+		context.Background(),
+		server.URL,
+		"app-secret",
+		[]string{CapabilityQueueMonitoring, CapabilitySchedulerMonitoring},
+		time.Now().UTC(),
+	)
+
+	if snapshot.Queue.Status != StatusAvailable || snapshot.Scheduler.Status != StatusAvailable {
+		t.Fatalf("successful Bridge envelopes must remain available to telemetry mapping: %#v %#v", snapshot.Queue, snapshot.Scheduler)
+	}
+
+	var queueData map[string]any
+	if err := json.Unmarshal(snapshot.Queue.Data, &queueData); err != nil {
+		t.Fatalf("decode queue payload: %v", err)
+	}
+	if queueData["status"] != "unknown" {
+		t.Fatalf("queue payload status was not preserved: %#v", queueData)
+	}
+
+	var schedulerData map[string]any
+	if err := json.Unmarshal(snapshot.Scheduler.Data, &schedulerData); err != nil {
+		t.Fatalf("decode scheduler payload: %v", err)
+	}
+	if schedulerData["status"] != "unknown" {
+		t.Fatalf("scheduler payload status was not preserved: %#v", schedulerData)
+	}
+}
