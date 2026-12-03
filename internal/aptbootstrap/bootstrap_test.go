@@ -114,7 +114,7 @@ func TestDecodeRequestRejectsOversizedInput(t *testing.T) {
 func TestDecodeRequestRequiresEverySignedHostBootstrapAsset(t *testing.T) {
 	request := Request{
 		ProtocolVersion: requestProtocolVersion,
-		ManifestBase64: base64.StdEncoding.EncodeToString([]byte("{}")),
+		ManifestBase64:  base64.StdEncoding.EncodeToString([]byte("{}")),
 		SignatureBase64: base64.StdEncoding.EncodeToString([]byte("signature")),
 	}
 
@@ -196,10 +196,10 @@ func TestInstallAPTTrustConfigurationVerifiesSignedAssetsBeforeWriting(t *testin
 	}
 
 	bootstrap, err := New(Config{
-		EffectiveUID: func() int { return 0 },
-		ExpectedUID:  expectedUID,
-		SourceList:   sourcePath,
-		Keyring:      keyringPath,
+		EffectiveUID:   func() int { return 0 },
+		ExpectedUID:    expectedUID,
+		SourceList:     sourcePath,
+		Keyring:        keyringPath,
 		ListsDirectory: filepath.Join(root, "lists"),
 		CacheDirectory: filepath.Join(root, "cache"),
 		AptGet:       "/usr/bin/apt-get",
@@ -255,9 +255,9 @@ func TestInstallAPTTrustConfigurationRejectsChangedBundleAsset(t *testing.T) {
 
 	bootstrap, err := New(Config{
 		EffectiveUID:  func() int { return 0 },
-		ExpectedUID:   uint32(os.Geteuid()),
-		SourceList:    filepath.Join(root, "nadi.list"),
-		Keyring:       filepath.Join(root, "nadi-archive-keyring.gpg"),
+		ExpectedUID:    uint32(os.Geteuid()),
+		SourceList:     filepath.Join(root, "nadi.list"),
+		Keyring:        filepath.Join(root, "nadi-archive-keyring.gpg"),
 		ListsDirectory: filepath.Join(root, "lists"),
 		CacheDirectory: filepath.Join(root, "cache"),
 		AptGet:        "/usr/bin/apt-get",
@@ -417,9 +417,9 @@ func TestInstallAPTTrustConfigurationRejectsUntrustedDigests(t *testing.T) {
 
 	bootstrap, err := New(Config{
 		EffectiveUID: func() int { return 0 },
-		ExpectedUID: 0,
-		SourceList: sourcePath,
-		Keyring: keyringPath,
+		ExpectedUID:    0,
+		SourceList:     sourcePath,
+		Keyring:        keyringPath,
 		ListsDirectory: filepath.Join(root, "lists"),
 		CacheDirectory: filepath.Join(root, "cache"),
 		AptGet: "/usr/bin/apt-get",
