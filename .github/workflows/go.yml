@@ -53,6 +53,15 @@ jobs:
                       -i localhost, \
                       infrastructure/ansible/tests/host-bootstrap-syntax.yml
 
+                  python - <<'PY'
+                  from pathlib import Path
+                  import yaml
+
+                  for workflow in sorted(Path(".github/workflows").glob("*.yml")):
+                      yaml.safe_load(workflow.read_text(encoding="utf-8"))
+                      print(f"Validated workflow YAML: {workflow}")
+                  PY
+
             - name: Check gofmt
               run: |
                   files="$(gofmt -l .)"
