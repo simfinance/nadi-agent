@@ -135,6 +135,60 @@ func TestApplicationStreamAllowedRequiresExactApplicationCapability(t *testing.T
 			expected: false,
 		},
 		{
+			name:        "queue metrics exact capability",
+			application: "app-1",
+			stream:      "queue_metrics",
+			decisions: map[string]activation.GateDecision{
+				"app-1": {Enabled: true, Capabilities: []string{"queue_monitoring"}},
+			},
+			expected: true,
+		},
+		{
+			name:        "scheduler metrics exact capability",
+			application: "app-1",
+			stream:      "scheduler_metrics",
+			decisions: map[string]activation.GateDecision{
+				"app-1": {Enabled: true, Capabilities: []string{"scheduler_monitoring"}},
+			},
+			expected: true,
+		},
+		{
+			name:        "queue capability cannot authorize scheduler metrics",
+			application: "app-1",
+			stream:      "scheduler_metrics",
+			decisions: map[string]activation.GateDecision{
+				"app-1": {Enabled: true, Capabilities: []string{"queue_monitoring"}},
+			},
+			expected: false,
+		},
+		{
+			name:        "scheduler capability cannot authorize queue metrics",
+			application: "app-1",
+			stream:      "queue_metrics",
+			decisions: map[string]activation.GateDecision{
+				"app-1": {Enabled: true, Capabilities: []string{"scheduler_monitoring"}},
+			},
+			expected: false,
+		},
+		{
+			name:        "queue grant for another application cannot authorize this application",
+			application: "app-1",
+			stream:      "queue_metrics",
+			decisions: map[string]activation.GateDecision{
+				"app-2": {Enabled: true, Capabilities: []string{"queue_monitoring"}},
+			},
+			expected: false,
+		},
+		{
+			name:        "scheduler grant is closed",
+			application: "app-1",
+			stream:      "scheduler_metrics",
+			decisions: map[string]activation.GateDecision{
+				"app-1": {Enabled: false, Capabilities: []string{"scheduler_monitoring"}},
+			},
+			expected: false,
+		},
+		{
 			name:        "server stream cannot use application authorization",
 			application: "app-1",
 			stream:      "server_metrics",
