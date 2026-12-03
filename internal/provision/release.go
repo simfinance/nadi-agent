@@ -299,7 +299,7 @@ func validateHostBootstrap(bootstrap HostBootstrap) error {
 		if err := validateReleaseAsset(ReleaseAsset{
 			Filename: artifact.Filename,
 			URL:      artifact.URL,
-			SHA256: artifact.SHA256,
+			SHA256:   artifact.SHA256,
 		}); err != nil {
 			return fmt.Errorf("host bootstrap artifact %d: %w", index, err)
 		}
