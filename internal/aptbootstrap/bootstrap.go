@@ -395,6 +395,19 @@ func ensureJSONEOF(decoder *json.Decoder) error {
 	return nil
 }
 
+func verifyRunningBootstrapExecutable(artifact provision.ReleaseArtifact) error {
+	executablePath, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("resolve the running NADI bootstrap executable: %w", err)
+	}
+
+	if err := provision.VerifyReleaseArtifact(executablePath, artifact); err != nil {
+		return fmt.Errorf("verify the root-owned running NADI bootstrap executable: %w", err)
+	}
+
+	return nil
+}
+
 func (b *Bootstrap) installAPTTrustConfiguration(
 	manifest provision.ReleaseManifest,
 	bootstrapArtifact provision.ReleaseArtifact,
@@ -406,13 +419,8 @@ func (b *Bootstrap) installAPTTrustConfiguration(
 		return err
 	}
 
-	executablePath, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("resolve the running NADI bootstrap executable: %w", err)
-	}
-
-	if err := provision.VerifyReleaseArtifact(executablePath, bootstrapArtifact); err != nil {
-		return fmt.Errorf("verify the root-owned running NADI bootstrap executable: %w", err)
+	if err := verifyRunningBootstrapExecutable(bootstrapArtifact); err != nil {
+		return err
 	}
 
 	if manifest.HostBootstrap == nil {
