@@ -111,6 +111,24 @@ func TestDecodeRequestRejectsOversizedInput(t *testing.T) {
 	}
 }
 
+
+func TestDecodeRequestRequiresEverySignedHostBootstrapAsset(t *testing.T) {
+	request := Request{
+		ProtocolVersion: requestProtocolVersion,
+		ManifestBase64: base64.StdEncoding.EncodeToString([]byte("{}")),
+		SignatureBase64: base64.StdEncoding.EncodeToString([]byte("signature")),
+	}
+
+	content, err := json.Marshal(request)
+	if err != nil {
+		t.Fatalf("marshal request: %v", err)
+	}
+
+	if _, err := decodeRequest(bytes.NewReader(content)); err == nil {
+		t.Fatal("bootstrap request without signed binary, keyring, and source assets must be rejected")
+	}
+}
+
 func TestValidatePackageVersion(t *testing.T) {
 	valid := []string{
 		"0.7.6-rc.1",
