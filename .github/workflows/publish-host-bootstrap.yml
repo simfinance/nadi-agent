@@ -168,7 +168,7 @@ jobs:
 
                   gpgv --keyring dist/host-bootstrap/nadi-archive-keyring.gpg \
                       dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS.asc \
-                      dist/host-bootstrap/SHA256SUMS
+                      dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS
 
             - name: Write trusted bootstrap build information
               env:
@@ -203,8 +203,8 @@ jobs:
                       dist/host-bootstrap/nadi-apt-bootstrap-linux-arm64 \
                       dist/host-bootstrap/nadi-archive-keyring.gpg \
                       dist/host-bootstrap/SHA256SUMS \
-                      dist/host-bootstrap/SHA256SUMS.asc \
-                      dist/host-bootstrap/BUILD-INFO.txt \
+                      dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS.asc \
+                      dist/host-bootstrap/nadi-host-bootstrap-BUILD-INFO.txt \
                       --clobber
 
                   gh release view "$RELEASE_TAG" --json assets > "$RUNNER_TEMP/nadi-published-assets.json"
