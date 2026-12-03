@@ -34,6 +34,9 @@ Both requests are bounded JSON documents on standard input. Neither executable a
 
 The application deployment user cannot install a root-owned executable by itself. Composer scripts must never cross the privileged boundary. Infrastructure therefore provisions the following trust components once through its trusted host-management channel:
 
+The repository now includes an Ansible role at `infrastructure/ansible/roles/nadi-agent-host-bootstrap` for this host-management step. It accepts controller-local bootstrap and OpenPGP keyring artifacts only when their SHA-256 digests and the archive key fingerprint are pinned in protected inventory. It installs the three fixed trust components with root ownership and fixed modes, then verifies the installed digests. The role intentionally does not create a NADI-specific sudoers file or install/enroll the Agent.
+
+
 - Root-owned APT source file at `/etc/apt/sources.list.d/nadi.list`.
 - Dedicated OpenPGP archive keyring at `/usr/share/keyrings/nadi-archive-keyring.gpg`.
 - Root-owned `nadi-apt-bootstrap` executable at `/usr/libexec/nadi/nadi-apt-bootstrap`.
