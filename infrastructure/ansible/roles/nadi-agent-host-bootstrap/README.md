@@ -18,18 +18,22 @@ Run this role only through an already trusted infrastructure-management
 channel (for example, the organization's Ansible controller and inventory).
 Do not download an arbitrary executable on the target and run it as root.
 
-The controller must provide the bootstrap binary and APT archive keyring as
-local regular files. Pin all three trust values in protected inventory or
-controller-side secret/configuration management:
+The controller must provide the bootstrap binary, APT archive keyring, signed
+`SHA256SUMS` manifest, and detached `SHA256SUMS.asc` signature as local
+regular files in one bundle directory. The checksum manifest is signed by the
+dedicated OpenPGP APT archive key. Pin these trust values in protected
+inventory or controller-side secret/configuration management:
 
 - SHA-256 digest of the exact architecture-specific bootstrap binary.
 - SHA-256 digest of the exact OpenPGP archive keyring.
 - Full 40-character OpenPGP primary-key fingerprint for that keyring.
 
-The role verifies the local files before copying, checks the archive key
-fingerprint, installs both files as root-owned with fixed modes, and verifies
-the installed file digests and metadata. The APT source is generated from the
-fixed repository base URL and an explicit `rc` or `stable` channel.
+The role verifies the manifest signature and signer fingerprint, checks every
+bundle digest, installs the bootstrap and keyring as root-owned files with
+fixed modes, and verifies the installed file digests and metadata. The APT
+source is generated from the fixed repository base URL and an explicit `rc`
+or `stable` channel. Do not trust an unsigned checksum file downloaded beside
+the binaries.
 
 The Ed25519 release-manifest key and the OpenPGP APT archive key are separate
 trust anchors. Supply the OpenPGP keyring from the trusted infrastructure
@@ -42,6 +46,9 @@ artifact store; do not fetch a keyring from the APT Pages host as trust-on-first
 | `nadi_agent_bootstrap_source` | Controller-local path to the architecture-specific `nadi-apt-bootstrap` binary |
 | `nadi_agent_bootstrap_sha256` | Pinned 64-character SHA-256 digest |
 | `nadi_agent_bootstrap_architecture` | `amd64` or `arm64`, matching the target |
+| `nadi_agent_bootstrap_manifest_source` | Controller-local path to signed `SHA256SUMS` |
+| `nadi_agent_bootstrap_manifest_signature_source` | Controller-local path to `SHA256SUMS.asc` |
+| `nadi_agent_bootstrap_bundle_directory` | Controller-local directory containing all bundle artifacts |
 | `nadi_agent_apt_keyring_source` | Controller-local path to the dedicated OpenPGP archive keyring |
 | `nadi_agent_apt_keyring_sha256` | Pinned 64-character SHA-256 digest |
 | `nadi_agent_apt_keyring_fingerprint` | Full 40-character primary-key fingerprint |
@@ -67,6 +74,9 @@ and fingerprint mismatches.
         nadi_agent_bootstrap_source: "{{ playbook_dir }}/artifacts/nadi-apt-bootstrap-linux-amd64"
         nadi_agent_bootstrap_sha256: "{{ vault_nadi_bootstrap_amd64_sha256 }}"
         nadi_agent_bootstrap_architecture: "amd64"
+        nadi_agent_bootstrap_manifest_source: "{{ playbook_dir }}/artifacts/SHA256SUMS"
+        nadi_agent_bootstrap_manifest_signature_source: "{{ playbook_dir }}/artifacts/SHA256SUMS.asc"
+        nadi_agent_bootstrap_bundle_directory: "{{ playbook_dir }}/artifacts"
         nadi_agent_apt_keyring_source: "{{ playbook_dir }}/artifacts/nadi-archive-keyring.gpg"
         nadi_agent_apt_keyring_sha256: "{{ vault_nadi_apt_keyring_sha256 }}"
         nadi_agent_apt_keyring_fingerprint: "{{ vault_nadi_apt_keyring_fingerprint }}"
