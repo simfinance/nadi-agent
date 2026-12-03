@@ -26,9 +26,10 @@ import (
 
 const (
 	requestProtocolVersion = 1
-	maximumRequestBytes    = 2 << 20
+	maximumRequestBytes    = 100 << 20
 	maximumSourceBytes     = 16 << 10
 	maximumKeyringBytes    = 1 << 20
+	maximumBootstrapBytes  = 64 << 20
 	maximumCommandOutput   = 64 << 10
 
 	packageName    = "nadi-provision-helper"
@@ -193,7 +194,7 @@ func (b *Bootstrap) Run(ctx context.Context, input io.Reader) (Result, error) {
 	}
 
 	bootstrapBinary, err := base64.StdEncoding.DecodeString(request.BootstrapBinaryBase64)
-	if err != nil || len(bootstrapBinary) == 0 || len(bootstrapBinary) > 64<<20 {
+	if err != nil || len(bootstrapBinary) == 0 || len(bootstrapBinary) > maximumBootstrapBytes {
 		return Result{}, errors.New("host bootstrap binary payload is invalid")
 	}
 
