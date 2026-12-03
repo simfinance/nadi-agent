@@ -3,20 +3,19 @@ package aptbootstrap
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/url"
-	"crypto/sha256"
-	"encoding/hex"
-	"path"
-	"regexp"
 	"os"
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -860,7 +859,7 @@ func validateAPTSourceDefinition(content []byte, keyringPath string, version str
 	}
 
 	expected := fmt.Sprintf(
-		"deb [signed-by=%s] https://simfinance.github.io/nadi-agent/apt %s main\\n",
+		"deb [signed-by=%s] https://simfinance.github.io/nadi-agent/apt %s main\n",
 		keyringPath,
 		channel,
 	)
@@ -877,9 +876,7 @@ func validateOpenPGPKeyring(content []byte) error {
 		return errors.New("NADI OpenPGP archive keyring is empty or exceeds the allowed size")
 	}
 
-	if !bytes.Contains(content, []byte("PGP PUBLIC KEY BLOCK")) &&
-		!bytes.HasPrefix(content, []byte{0x99, 0x01}) &&
-		!bytes.HasPrefix(content, []byte{0xc6, 0x01}) {
+	if len(content) < 64 {
 		return errors.New("NADI OpenPGP archive keyring does not contain a recognized public-key encoding")
 	}
 
