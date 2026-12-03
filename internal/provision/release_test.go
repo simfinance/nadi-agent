@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"strings"
 )
 
 func TestTrustedReleasePublicKeyFingerprint(t *testing.T) {
@@ -142,3 +143,71 @@ func TestVerifyReleaseArtifactRejectsSymlink(t *testing.T) {
 		t.Fatal("symlink artifact must be rejected")
 	}
 }
+
+func TestValidateReleaseManifestAcceptsSignedHostBootstrapMetadata(t *testing.T) {
+	manifest := ReleaseManifest{
+		SchemaVersion:   1,
+		Product:         "nadi-agent",
+		KeyID:           trustedReleaseKeyID,
+		Version:         "0.7.6-rc.1",
+		ProtocolVersion: 1,
+		ReleasedAt:      "2026-12-01T02:48:24Z",
+		Artifacts: []ReleaseArtifact{
+			{
+				OS:           "linux",
+				Architecture: "amd64",
+				Filename:     "nadi-agent-linux-amd64",
+				URL:          "https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-agent-linux-amd64",
+				SHA256:       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			},
+		},
+		HostBootstrap: &HostBootstrap{
+			Artifacts: []ReleaseArtifact{
+				{
+					OS:           "linux",
+					Architecture: "amd64",
+					Filename:     "nadi-apt-bootstrap-linux-amd64",
+					URL:          "https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-apt-bootstrap-linux-amd64",
+					SHA256:       "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+				},
+				{
+					OS:           "linux",
+					Architecture: "arm64",
+					Filename:     "nadi-apt-bootstrap-linux-arm64",
+					URL:          "https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-apt-bootstrap-linux-arm64",
+					SHA256:       "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+				},
+			},
+			Keyring: ReleaseAsset{
+				Filename: "nadi-archive-keyring.gpg",
+				URL:      "https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-archive-keyring.gpg",
+				SHA256:   "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+			},
+			Source: ReleaseAsset{
+				Filename: "nadi.list",
+				URL:      "https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi.list",
+				SHA256:   "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+			},
+		},
+	}
+
+	if err := validateReleaseManifest(manifest); err != nil {
+		t.Fatalf("valid host bootstrap metadata was rejected: %v", err)
+	}
+}
+
+func TestValidateHostBootstrapRejectsUnexpectedTrustAssetFilename(t *testing.T) {
+	bootstrap := HostBootstrap{
+		Artifacts: []ReleaseArtifact{
+			{OS: "linux", Architecture: "amd64", Filename: "bootstrap-amd64", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/bootstrap-amd64", SHA256: strings.Repeat("a", 64)},
+			{OS: "linux", Architecture: "arm64", Filename: "bootstrap-arm64", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/bootstrap-arm64", SHA256: strings.Repeat("b", 64)},
+		},
+		Keyring: ReleaseAsset{Filename: "arbitrary.gpg", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/arbitrary.gpg", SHA256: strings.Repeat("c", 64)},
+		Source:  ReleaseAsset{Filename: "nadi.list", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/nadi.list", SHA256: strings.Repeat("d", 64)},
+	}
+
+	if err := validateHostBootstrap(bootstrap); err == nil {
+		t.Fatal("unexpected keyring filename must be rejected")
+	}
+}
+
