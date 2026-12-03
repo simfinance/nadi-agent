@@ -202,7 +202,7 @@ jobs:
                       dist/host-bootstrap/nadi-apt-bootstrap-linux-amd64 \
                       dist/host-bootstrap/nadi-apt-bootstrap-linux-arm64 \
                       dist/host-bootstrap/nadi-archive-keyring.gpg \
-                      dist/host-bootstrap/SHA256SUMS \
+                      dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS \
                       dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS.asc \
                       dist/host-bootstrap/nadi-host-bootstrap-BUILD-INFO.txt \
                       --clobber
