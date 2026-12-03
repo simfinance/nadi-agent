@@ -4,9 +4,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
+	"nadi-agent/internal/nginxlogs"
 	"nadi-agent/internal/servermetrics"
 )
 
@@ -136,5 +138,99 @@ func TestClearRemovesQueuedTelemetry(t *testing.T) {
 	}
 	if len(records) != 0 {
 		t.Fatalf("expected empty spool, got %d records", len(records))
+	}
+}
+
+func TestAppendNginxErrorLogsPersistsServerScopedEvent(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "spool"), 1024*1024, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	entry := nginxlogs.Entry{
+		Timestamp: time.Date(2026, 11, 23, 8, 0, 0, 0, time.UTC),
+		Severity:  "error",
+		Message:   "upstream connection failed",
+		Source:    "nginx",
+	}
+	appended, err := store.AppendNginxErrorLogs("server-1", "agent-1", []nginxlogs.Entry{entry})
+	if err != nil {
+		t.Fatalf("append Nginx error log: %v", err)
+	}
+	if len(appended) != 1 {
+		t.Fatalf("expected one Nginx spool event, got %d", len(appended))
+	}
+
+	records, err := store.ReadBatch(10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 {
+		t.Fatalf("expected one durable Nginx log event, got %d", len(records))
+	}
+	if records[0].EventID != appended[0].EventID || records[0].EventType != "nginx_error_logs" {
+		t.Fatalf("unexpected Nginx log spool record: %#v", records[0])
+	}
+	if records[0].Payload.NginxErrorLogs == nil || len(records[0].Payload.NginxErrorLogs) != 1 {
+		t.Fatalf("Nginx log payload was not persisted: %#v", records[0].Payload.NginxErrorLogs)
+	}
+	if records[0].Payload.NginxErrorLogs[0].Message != entry.Message {
+		t.Fatalf("unexpected persisted Nginx log entry: %#v", records[0].Payload.NginxErrorLogs[0])
+	}
+}
+
+func TestConcurrentAppendCannotExceedConfiguredCapacity(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "spool"), 1024*1024, 1)
+	if err != nil {
+		t.Fatalf("open spool: %v", err)
+	}
+
+	const workers = 16
+	var wait sync.WaitGroup
+	var mu sync.Mutex
+	successes := 0
+	full := 0
+	unexpected := make([]error, 0)
+
+	for index := 0; index < workers; index++ {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+
+			_, appendErr := store.Append(
+				"server-1",
+				"agent-1",
+				servermetrics.Snapshot{Timestamp: time.Now().UTC()},
+			)
+
+			mu.Lock()
+			defer mu.Unlock()
+
+			switch {
+			case appendErr == nil:
+				successes++
+			case errors.Is(appendErr, ErrFull):
+				full++
+			default:
+				unexpected = append(unexpected, appendErr)
+			}
+		}()
+	}
+
+	wait.Wait()
+
+	if len(unexpected) > 0 {
+		t.Fatalf("unexpected append errors: %v", unexpected)
+	}
+	if successes != 1 || full != workers-1 {
+		t.Fatalf("capacity was not enforced under concurrency: successes=%d full=%d", successes, full)
+	}
+
+	records, err := store.ReadBatch(workers)
+	if err != nil {
+		t.Fatalf("read spool: %v", err)
+	}
+	if len(records) != 1 {
+		t.Fatalf("expected exactly one persisted record, got %d", len(records))
 	}
 }

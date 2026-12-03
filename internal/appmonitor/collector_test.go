@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 )
@@ -54,22 +53,27 @@ func TestCollectUsesOnlyGrantedCapabilities(t *testing.T) {
 	}
 }
 
-func TestCollectApplicationMetricsAndUnsupportedQueueScheduler(t *testing.T) {
+func TestCollectApplicationMetricsQueueAndScheduler(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Header.Get("Authorization") != "Bearer app-secret" {
 			http.Error(writer, "unauthorized", http.StatusUnauthorized)
 			return
 		}
 		writer.Header().Set("Content-Type", "application/json")
-		if strings.HasSuffix(request.URL.Path, "/health") {
+		switch request.URL.Path {
+		case "/_nadi/v1/health":
 			writer.Write([]byte(`{"success":true,"data":{"status":"ok"}}`))
-			return
-		}
-		if strings.HasSuffix(request.URL.Path, "/info") {
+		case "/_nadi/v1/info":
 			writer.Write([]byte(`{"success":true,"data":{"application_name":"Portal","environment":"production","laravel_version":"12.0","php_version":"8.4"}}`))
-			return
+		case "/_nadi/v1/metrics":
+			writer.Write([]byte(`{"success":true,"data":{"status":"ok","runtime":{"memory_usage_bytes":1024}}}`))
+		case "/_nadi/v1/queue":
+			writer.Write([]byte(`{"success":true,"data":{"status":"ok","pending_jobs":3,"jobs_processed_total":10}}`))
+		case "/_nadi/v1/scheduler":
+			writer.Write([]byte(`{"success":true,"data":{"status":"ok","scheduled_events_total":4,"due_events":1}}`))
+		default:
+			http.NotFound(writer, request)
 		}
-		http.NotFound(writer, request)
 	}))
 	defer server.Close()
 
@@ -84,8 +88,11 @@ func TestCollectApplicationMetricsAndUnsupportedQueueScheduler(t *testing.T) {
 	if snapshot.Health.Status != StatusAvailable || snapshot.Info.Status != StatusAvailable {
 		t.Fatalf("expected health and info to be available: %#v %#v", snapshot.Health, snapshot.Info)
 	}
-	if snapshot.Queue.Status != StatusUnsupported || snapshot.Scheduler.Status != StatusUnsupported {
-		t.Fatal("queue and scheduler must be reported unsupported until Bridge implements them")
+	if snapshot.Metrics.Status != StatusAvailable {
+		t.Fatalf("expected application metrics to be available, got %#v", snapshot.Metrics)
+	}
+	if snapshot.Queue.Status != StatusAvailable || snapshot.Scheduler.Status != StatusAvailable {
+		t.Fatalf("expected queue and scheduler metrics to be available: %#v %#v", snapshot.Queue, snapshot.Scheduler)
 	}
 
 	var info ApplicationInfo
@@ -149,5 +156,88 @@ func TestCollectDoesNotFollowRedirects(t *testing.T) {
 	}
 	if redirected {
 		t.Fatal("collector followed an application endpoint redirect")
+	}
+}
+
+func TestCollectApplicationLogsUsesExistingBridgeSummaryEndpoint(t *testing.T) {
+	requestCount := 0
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requestCount++
+		if request.URL.Path != "/_nadi/v1/logs/application" {
+			t.Fatalf("unexpected Bridge path %q", request.URL.Path)
+		}
+		if request.Header.Get("Authorization") != "Bearer app-credential" {
+			t.Fatal("application credential was not used for Bridge request")
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write([]byte(`{
+			"success":true,
+			"data":{
+				"status":"ok",
+				"source":"laravel_application",
+				"entries":[{
+					"timestamp":"2026-11-23T08:00:00Z",
+					"level":"ERROR",
+					"exception_type":"RuntimeException",
+					"fingerprint":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+				}],
+				"count":1,
+				"truncated":false,
+				"checked_at":"2026-11-23T08:00:00Z"
+			}
+		}`))
+	}))
+	defer server.Close()
+
+	collector := NewCollector(time.Second)
+	collector.client = server.Client()
+	snapshot := collector.Collect(
+		context.Background(),
+		server.URL+"/_nadi/v1",
+		"app-credential",
+		[]string{CapabilityApplicationLogs},
+		time.Now(),
+	)
+
+	if requestCount != 1 {
+		t.Fatalf("expected one Bridge application log request, got %d", requestCount)
+	}
+	if snapshot.Logs.Status != StatusAvailable {
+		t.Fatalf("expected application logs available, got %s (%s)", snapshot.Logs.Status, snapshot.Logs.ErrorCode)
+	}
+	if len(snapshot.Logs.Data) == 0 {
+		t.Fatal("expected Bridge application log summary payload")
+	}
+}
+
+func TestCollectMarksApplicationLogsUnsupportedOnBridge501(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.WriteHeader(http.StatusNotImplemented)
+		_, _ = writer.Write([]byte(`{"success":false,"error":{"code":"endpoint_not_implemented","message":"unsupported"}}`))
+	}))
+	defer server.Close()
+
+	collector := NewCollector(time.Second)
+	collector.client = server.Client()
+	snapshot := collector.Collect(
+		context.Background(),
+		server.URL+"/_nadi/v1",
+		"app-credential",
+		[]string{CapabilityApplicationLogs},
+		time.Now(),
+	)
+
+	if snapshot.Logs.Status != StatusUnsupported {
+		t.Fatalf("expected unsupported application logs status, got %s", snapshot.Logs.Status)
+	}
+}
+
+func TestEndpointURLAllowsOnlyTheKnownNestedApplicationLogsRoute(t *testing.T) {
+	baseURL := "https://example.test/_nadi/v1"
+	if _, err := endpointURL(baseURL, "logs/application"); err != nil {
+		t.Fatalf("known application log route should be accepted: %v", err)
+	}
+	if _, err := endpointURL(baseURL, "logs/unknown"); err == nil {
+		t.Fatal("unknown nested Bridge routes must be rejected")
 	}
 }

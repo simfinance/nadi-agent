@@ -1,0 +1,15 @@
+---
+nadi_agent_bootstrap_source: ""
+nadi_agent_bootstrap_sha256: ""
+nadi_agent_bootstrap_architecture: ""
+
+nadi_agent_apt_keyring_source: ""
+nadi_agent_apt_keyring_sha256: ""
+nadi_agent_apt_keyring_fingerprint: ""
+
+nadi_agent_apt_channel: "rc"
+nadi_agent_apt_repository_url: "https://simfinance.github.io/nadi-agent/apt"
+
+nadi_agent_bootstrap_path: "/usr/libexec/nadi/nadi-apt-bootstrap"
+nadi_agent_apt_source_path: "/etc/apt/sources.list.d/nadi.list"
+nadi_agent_apt_keyring_path: "/usr/share/keyrings/nadi-archive-keyring.gpg"
