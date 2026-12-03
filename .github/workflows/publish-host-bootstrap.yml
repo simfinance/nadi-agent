@@ -162,6 +162,14 @@ jobs:
                       "$release_channel" \
                       > dist/host-bootstrap/nadi.list
 
+                  expected_source_sha256="9274005188d46ce1f0f9362093b81d1f5ff17027f6b21ea64b5a6b34574ce777"
+                  actual_source_sha256="$(sha256sum dist/host-bootstrap/nadi.list | awk '{ print $1 }')"
+
+                  if [ "$actual_source_sha256" != "$expected_source_sha256" ]; then
+                      printf 'Generated NADI APT source digest does not match the Central release manifest.\\n' >&2
+                      exit 1
+                  fi
+
                   (
                       cd dist/host-bootstrap
                       sha256sum \
@@ -177,6 +185,10 @@ jobs:
                       --detach-sign \
                       --output dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS.asc \
                       dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS
+
+                  grep -Fx \
+                      "$expected_source_sha256  nadi.list" \
+                      dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS >/dev/null
 
                   gpgv --keyring dist/host-bootstrap/nadi-archive-keyring.gpg \
                       dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS.asc \
@@ -235,3 +247,11 @@ jobs:
                           exit 1
                       fi
                   done
+
+                  if ! jq -e \
+                      --arg digest "sha256:9274005188d46ce1f0f9362093b81d1f5ff17027f6b21ea64b5a6b34574ce777" \
+                      'any(.assets[]; .name == "nadi.list" and .digest == $digest)' \
+                      "$RUNNER_TEMP/nadi-published-assets.json" >/dev/null; then
+                      printf 'Published nadi.list digest does not match the authenticated Central manifest.\\n' >&2
+                      exit 1
+                  fi
