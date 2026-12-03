@@ -21,6 +21,19 @@ if [ ! -d "$package_directory" ] || [ -L "$package_directory" ]; then
     exit 1
 fi
 
+case "$output_directory" in
+    ""|"/"|"/.")
+        printf 'Output directory must be a non-root path.\n' >&2
+        exit 1
+        ;;
+esac
+
+if [ -L "$output_directory" ] ||
+    { [ -e "$output_directory" ] && [ ! -d "$output_directory" ]; }; then
+    printf 'Output directory must be a regular non-symlink directory.\n' >&2
+    exit 1
+fi
+
 case "$channel" in
     rc|stable)
         ;;
@@ -57,7 +70,18 @@ temporary_directory="$(mktemp -d)"
 trap 'rm -rf "$temporary_directory"' EXIT
 
 repository_root="$output_directory/apt"
-rm -rf "$repository_root"
+
+if [ -L "$repository_root" ] ||
+    { [ -e "$repository_root" ] && [ ! -d "$repository_root" ]; }; then
+    printf 'APT repository output must be a regular non-symlink directory.\n' >&2
+    exit 1
+fi
+
+if [ -e "$repository_root" ]; then
+    printf 'APT repository output already exists; refusing to delete or overwrite it.\n' >&2
+    exit 1
+fi
+
 install -d -m 0755 "$repository_root/pool/main/n/nadi-provision-helper"
 
 declare -A seen_packages
