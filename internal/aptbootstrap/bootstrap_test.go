@@ -111,7 +111,6 @@ func TestDecodeRequestRejectsOversizedInput(t *testing.T) {
 	}
 }
 
-
 func TestDecodeRequestRequiresEverySignedHostBootstrapAsset(t *testing.T) {
 	request := Request{
 		ProtocolVersion: requestProtocolVersion,
@@ -355,7 +354,6 @@ func TestValidateAPTTrustConfigurationRequiresDedicatedSignedByKeyring(t *testin
 	}
 }
 
-
 func TestVerifyBytesRejectsMismatch(t *testing.T) {
 	content := []byte("trusted asset")
 	digest := sha256.Sum256(content)
@@ -409,7 +407,6 @@ func TestValidateAPTSourceDefinitionRejectsAdditionalLines(t *testing.T) {
 		t.Fatal("additional source definition lines must be rejected")
 	}
 }
-
 
 func TestInstallAPTTrustConfigurationRejectsUntrustedDigests(t *testing.T) {
 	root := createTrustedTestDirectory(t)
@@ -486,7 +483,6 @@ func TestAtomicRootFileWritesExpectedModeAndContent(t *testing.T) {
 		t.Fatalf("file mode = %04o, want 0644", info.Mode().Perm())
 	}
 }
-
 
 func createTrustedTestDirectory(t *testing.T) string {
 	t.Helper()
