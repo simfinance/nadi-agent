@@ -220,3 +220,46 @@ func TestAgentInstallationAssetsReuseVerifiedArtifactForHelper(t *testing.T) {
 		}
 	}
 }
+
+
+func TestStagedArtifactOwnerMatchesRuntimeOrSudoInvoker(t *testing.T) {
+	stat := &syscall.Stat_t{
+		Uid: 1001,
+		Gid: 1001,
+	}
+
+	if !stagedArtifactOwnerMatches(stat, 33, 33, 1001, 1001) {
+		t.Fatal("artifact owned by the sudo-authorized deployment user must be accepted")
+	}
+
+	if !stagedArtifactOwnerMatches(stat, 1001, 1001, 2000, 2000) {
+		t.Fatal("artifact owned by the registered Laravel runtime identity must be accepted")
+	}
+
+	if stagedArtifactOwnerMatches(stat, 33, 33, 2000, 2000) {
+		t.Fatal("artifact owned by an unrelated user must be rejected")
+	}
+}
+
+func TestSudoInvokerIdentityRequiresNonRootUIDAndGID(t *testing.T) {
+	t.Setenv("SUDO_UID", "1001")
+	t.Setenv("SUDO_GID", "1001")
+
+	uid, gid, err := sudoInvokerIdentity()
+	if err != nil {
+		t.Fatalf("valid sudo identity was rejected: %v", err)
+	}
+	if uid != 1001 || gid != 1001 {
+		t.Fatalf("unexpected sudo identity %d:%d", uid, gid)
+	}
+
+	t.Setenv("SUDO_UID", "0")
+	if _, _, err := sudoInvokerIdentity(); err == nil {
+		t.Fatal("root must not be accepted as the deployment user")
+	}
+
+	t.Setenv("SUDO_UID", "invalid")
+	if _, _, err := sudoInvokerIdentity(); err == nil {
+		t.Fatal("invalid sudo UID must be rejected")
+	}
+}
