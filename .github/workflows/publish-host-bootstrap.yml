@@ -22,19 +22,19 @@ jobs:
         permissions:
             contents: write
         env:
-            NADI_APT_SIGNING_FINGERPRINT: \${{ vars.NADI_APT_SIGNING_FINGERPRINT }}
+            NADI_APT_SIGNING_FINGERPRINT: ${{ vars.NADI_APT_SIGNING_FINGERPRINT }}
         steps:
             - name: Check out the exact Agent release tag
               uses: actions/checkout@v4
               with:
-                  ref: \${{ inputs.release_tag }}
+                  ref: ${{ inputs.release_tag }}
                   fetch-depth: 0
 
             - name: Validate target release, source identity, and signing configuration
               env:
-                  GH_TOKEN: \${{ github.token }}
-                  RELEASE_TAG: \${{ inputs.release_tag }}
-                  NADI_APT_SIGNING_PRIVATE_KEY_B64: \${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
+                  GH_TOKEN: ${{ github.token }}
+                  RELEASE_TAG: ${{ inputs.release_tag }}
+                  NADI_APT_SIGNING_PRIVATE_KEY_B64: ${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
               shell: bash
               run: |
                   set -euo pipefail
@@ -44,7 +44,7 @@ jobs:
                       exit 1
                   fi
 
-                  if [ -z "\${NADI_APT_SIGNING_PRIVATE_KEY_B64:-}" ] || [ -z "\${NADI_APT_SIGNING_FINGERPRINT:-}" ]; then
+                  if [ -z "${NADI_APT_SIGNING_PRIVATE_KEY_B64:-}" ] || [ -z "${NADI_APT_SIGNING_FINGERPRINT:-}" ]; then
                       printf 'Protected APT archive signing configuration is missing.\n' >&2
                       exit 1
                   fi
@@ -74,11 +74,11 @@ jobs:
                       exit 1
                   fi
 
-                  release_version="\${RELEASE_TAG#v}"
+                  release_version="${RELEASE_TAG#v}"
 
                   for architecture in amd64 arm64; do
-                      package_name="nadi-provision-helper_\${release_version}_\${architecture}.deb"
-                      signature_name="\${package_name}.sig"
+                      package_name="nadi-provision-helper_${release_version}_${architecture}.deb"
+                      signature_name="${package_name}.sig"
 
                       if ! jq -e --arg name "$package_name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/nadi-target-release.json" >/dev/null ||
                           ! jq -e --arg name "$signature_name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/nadi-target-release.json" >/dev/null; then
@@ -130,8 +130,8 @@ jobs:
 
             - name: Export dedicated APT archive public key and sign bootstrap checksums
               env:
-                  RELEASE_TAG: \${{ inputs.release_tag }}
-                  NADI_APT_SIGNING_PRIVATE_KEY_B64: \${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
+                  RELEASE_TAG: ${{ inputs.release_tag }}
+                  NADI_APT_SIGNING_PRIVATE_KEY_B64: ${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
               shell: bash
               run: |
                   set -euo pipefail
@@ -174,7 +174,7 @@ jobs:
                       exit 1
                   fi
 
-                  release_version="\${RELEASE_TAG#v}"
+                  release_version="${RELEASE_TAG#v}"
                   release_channel="stable"
 
                   if [[ "$release_version" == *-* ]]; then
@@ -219,8 +219,8 @@ jobs:
 
             - name: Write trusted bootstrap build information
               env:
-                  RELEASE_TAG: \${{ inputs.release_tag }}
-                  NADI_APT_SIGNING_FINGERPRINT: \${{ vars.NADI_APT_SIGNING_FINGERPRINT }}
+                  RELEASE_TAG: ${{ inputs.release_tag }}
+                  NADI_APT_SIGNING_FINGERPRINT: ${{ vars.NADI_APT_SIGNING_FINGERPRINT }}
               shell: bash
               run: |
                   set -euo pipefail
@@ -237,8 +237,8 @@ jobs:
 
             - name: Publish signed bootstrap assets to the selected GitHub Release
               env:
-                  GH_TOKEN: \${{ github.token }}
-                  RELEASE_TAG: \${{ inputs.release_tag }}
+                  GH_TOKEN: ${{ github.token }}
+                  RELEASE_TAG: ${{ inputs.release_tag }}
               shell: bash
               run: |
                   set -euo pipefail
