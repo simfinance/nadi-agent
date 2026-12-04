@@ -4,7 +4,7 @@ on:
     push:
         branches:
             - main
-            - release-candidate/agent-v0.7.6-rc1
+            - 'release-candidate/**'
     pull_request:
         types:
             - opened
