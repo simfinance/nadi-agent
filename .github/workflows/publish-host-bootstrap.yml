@@ -4,13 +4,8 @@ on:
     workflow_dispatch:
         inputs:
             release_tag:
-                description: Existing Agent GitHub Release to receive the bootstrap assets
+                description: Existing Agent GitHub Release whose tag contains the bootstrap source
                 required: true
-                type: string
-            source_ref:
-                description: Trusted Agent source ref containing the bootstrap implementation
-                required: true
-                default: main
                 type: string
 
 permissions:
@@ -29,16 +24,16 @@ jobs:
         env:
             NADI_APT_SIGNING_FINGERPRINT: ${{ vars.NADI_APT_SIGNING_FINGERPRINT }}
         steps:
-            - name: Check out trusted bootstrap source
+            - name: Check out the exact Agent release tag
               uses: actions/checkout@v4
               with:
-                  ref: ${{ inputs.source_ref }}
+                  ref: ${{ inputs.release_tag }}
+                  fetch-depth: 0
 
-            - name: Validate target release and signing configuration
+            - name: Validate target release, source identity, and signing configuration
               env:
                   GH_TOKEN: ${{ github.token }}
                   RELEASE_TAG: ${{ inputs.release_tag }}
-                  SOURCE_REF: ${{ inputs.source_ref }}
                   NADI_APT_SIGNING_PRIVATE_KEY_B64: ${{ secrets.NADI_APT_SIGNING_PRIVATE_KEY_B64 }}
               shell: bash
               run: |
@@ -49,13 +44,26 @@ jobs:
                       exit 1
                   fi
 
-                  if [ "$SOURCE_REF" != "main" ] && ! printf '%s' "$SOURCE_REF" | grep -Eq '^[a-fA-F0-9]{40}$'; then
-                      printf 'Source ref must be main or an exact 40-character commit SHA.\n' >&2
+                  if [ -z "${NADI_APT_SIGNING_PRIVATE_KEY_B64:-}" ] || [ -z "${NADI_APT_SIGNING_FINGERPRINT:-}" ]; then
+                      printf 'Protected APT archive signing configuration is missing.\n' >&2
                       exit 1
                   fi
 
-                  if [ -z "${NADI_APT_SIGNING_PRIVATE_KEY_B64:-}" ] || [ -z "${NADI_APT_SIGNING_FINGERPRINT:-}" ]; then
-                      printf 'Protected APT archive signing configuration is missing.\n' >&2
+                  if ! git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+                      printf 'The exact release tag was not checked out.\n' >&2
+                      exit 1
+                  fi
+
+                  tag_commit="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+                  source_commit="$(git rev-parse HEAD)"
+
+                  if [ "$source_commit" != "$tag_commit" ]; then
+                      printf 'Checked-out source does not match the target release tag commit.\n' >&2
+                      exit 1
+                  fi
+
+                  if [ ! -f cmd/nadi-apt-bootstrap/main.go ]; then
+                      printf 'The target release tag does not contain the host bootstrap source.\n' >&2
                       exit 1
                   fi
 
@@ -75,6 +83,20 @@ jobs:
                       if ! jq -e --arg name "$package_name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/nadi-target-release.json" >/dev/null ||
                           ! jq -e --arg name "$signature_name" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/nadi-target-release.json" >/dev/null; then
                           printf 'Target release is missing a signed helper package for %s.\n' "$architecture" >&2
+                          exit 1
+                      fi
+                  done
+
+                  for asset in \
+                      nadi-apt-bootstrap-linux-amd64 \
+                      nadi-apt-bootstrap-linux-arm64 \
+                      nadi-archive-keyring.gpg \
+                      nadi.list \
+                      nadi-host-bootstrap-SHA256SUMS \
+                      nadi-host-bootstrap-SHA256SUMS.asc \
+                      nadi-host-bootstrap-BUILD-INFO.txt; do
+                      if jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/nadi-target-release.json" >/dev/null; then
+                          printf 'Refusing to overwrite immutable release asset: %s\n' "$asset" >&2
                           exit 1
                       fi
                   done
@@ -198,7 +220,6 @@ jobs:
             - name: Write trusted bootstrap build information
               env:
                   RELEASE_TAG: ${{ inputs.release_tag }}
-                  SOURCE_REF: ${{ inputs.source_ref }}
                   NADI_APT_SIGNING_FINGERPRINT: ${{ vars.NADI_APT_SIGNING_FINGERPRINT }}
               shell: bash
               run: |
@@ -209,7 +230,6 @@ jobs:
                   {
                       printf 'product=nadi-agent-host-bootstrap\n'
                       printf 'release_tag=%s\n' "$RELEASE_TAG"
-                      printf 'source_ref=%s\n' "$SOURCE_REF"
                       printf 'source_commit=%s\n' "$source_commit"
                       printf 'apt_archive_key_fingerprint=%s\n' "$NADI_APT_SIGNING_FINGERPRINT"
                       printf 'signature_status=OPENPGP_SIGNED_SHA256SUMS\n'
@@ -230,8 +250,7 @@ jobs:
                       dist/host-bootstrap/nadi.list \
                       dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS \
                       dist/host-bootstrap/nadi-host-bootstrap-SHA256SUMS.asc \
-                      dist/host-bootstrap/nadi-host-bootstrap-BUILD-INFO.txt \
-                      --clobber
+                      dist/host-bootstrap/nadi-host-bootstrap-BUILD-INFO.txt
 
                   gh release view "$RELEASE_TAG" --json assets > "$RUNNER_TEMP/nadi-published-assets.json"
 
