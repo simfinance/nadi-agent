@@ -1,4 +1,11 @@
-# NADI Agent v0.7.5-dev
+# NADI Agent v0.7.6-rc.3
+
+## Privileged installer handoff
+
+- Allows the provisioning helper to validate a staged Agent artifact owned by either the registered Laravel PHP-FPM runtime identity or the non-root deployment user authorized through sudo.
+- Preserves the existing signed release digest verification and the helper's second SHA-256 check before installation.
+- Adds unit tests for runtime/deployment ownership matching and invalid sudo identity rejection.
+
 
 ## Central telemetry delivery foundation
 
