@@ -222,7 +222,6 @@ func TestAgentInstallationAssetsReuseVerifiedArtifactForHelper(t *testing.T) {
 	}
 }
 
-
 func TestStagedArtifactOwnerMatchesRuntimeOrSudoInvoker(t *testing.T) {
 	stat := &syscall.Stat_t{
 		Uid: 1001,
