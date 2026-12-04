@@ -315,6 +315,34 @@ func readPHPFPMRuntimeIdentities(configurationRoot string) (map[string]struct{},
 	return identities, nil
 }
 
+func sudoInvokerIdentity() (int, int, error) {
+	uid, uidErr := strconv.Atoi(os.Getenv("SUDO_UID"))
+	gid, gidErr := strconv.Atoi(os.Getenv("SUDO_GID"))
+
+	if uidErr != nil || gidErr != nil || uid < 1 || gid < 1 {
+		return 0, 0, errors.New("sudo-authorized installer UID/GID could not be verified")
+	}
+
+	return uid, gid, nil
+}
+
+func stagedArtifactOwnerMatches(
+	stat *syscall.Stat_t,
+	runtimeUID int,
+	runtimeGID int,
+	invokerUID int,
+	invokerGID int,
+) bool {
+	if stat == nil {
+		return false
+	}
+
+	matchesRuntime := int(stat.Uid) == runtimeUID && int(stat.Gid) == runtimeGID
+	matchesInvoker := int(stat.Uid) == invokerUID && int(stat.Gid) == invokerGID
+
+	return matchesRuntime || matchesInvoker
+}
+
 func validateStagedArtifactOwner(request ProvisionRequest) error {
 	path := request.Release.ArtifactPath
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
@@ -363,8 +391,23 @@ func validateStagedArtifactOwner(request ProvisionRequest) error {
 	}
 
 	stat, ok := metadata.Sys().(*syscall.Stat_t)
-	if !ok || int(stat.Uid) != matched.RuntimeUID || int(stat.Gid) != matched.RuntimeGID {
-		return errors.New("staged Agent artifact ownership does not match the registered Laravel runtime identity")
+	if !ok {
+		return errors.New("staged Agent artifact ownership metadata is unavailable")
+	}
+
+	invokerUID, invokerGID, err := sudoInvokerIdentity()
+	if err != nil {
+		return err
+	}
+
+	if !stagedArtifactOwnerMatches(
+		stat,
+		matched.RuntimeUID,
+		matched.RuntimeGID,
+		invokerUID,
+		invokerGID,
+	) {
+		return errors.New("staged Agent artifact must be owned by the registered Laravel runtime identity or the sudo-authorized installer user")
 	}
 
 	if metadata.Mode().Perm()&0022 != 0 {
