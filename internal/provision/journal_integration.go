@@ -8,9 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/user"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 )
@@ -23,7 +21,6 @@ var provisionJournalRollbackRoots = []string{
 	"/usr/libexec/nadi",
 	"/etc/nadi",
 	"/var/lib/nadi",
-	"/var/log/nadi",
 	"/run/nadi",
 	"/var/lib/nadi-bridge",
 	"/etc/systemd",
@@ -101,7 +98,6 @@ func prepareAgentDirectoriesJournaled(
 		{path: "/var/lib/nadi/state", mode: 0700, uid: identity.uid, gid: identity.gid},
 		{path: "/var/lib/nadi/spool", mode: 0700, uid: identity.uid, gid: identity.gid},
 		{path: "/var/lib/nadi/engines", mode: 0700, uid: identity.uid, gid: identity.gid},
-		{path: "/var/log/nadi", mode: 0750, uid: identity.uid, gid: identity.gid},
 		{path: "/run/nadi", mode: 0755, uid: 0, gid: 0},
 	}
 
@@ -120,31 +116,6 @@ func prepareAgentDirectoriesJournaled(
 	}
 
 	return nil
-}
-
-func isUbuntuRsyslogLogAncestor(
-	path string,
-	stat *syscall.Stat_t,
-	mode os.FileMode,
-) bool {
-	if path != "/var/log" ||
-		stat == nil ||
-		stat.Uid != 0 ||
-		mode.Perm() != 0775 {
-		return false
-	}
-
-	group, err := user.LookupGroup("syslog")
-	if err != nil {
-		return false
-	}
-
-	groupID, err := strconv.Atoi(group.Gid)
-	if err != nil || groupID < 1 {
-		return false
-	}
-
-	return stat.Gid == uint32(groupID)
 }
 
 func ensureDirectoryTreeJournaled(
