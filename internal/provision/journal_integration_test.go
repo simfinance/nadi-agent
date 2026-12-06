@@ -3,10 +3,8 @@ package provision
 import (
 	"os"
 	"os/exec"
-	"os/user"
 	"path/filepath"
-	"strconv"
-	"syscall"
+	"strings"
 	"testing"
 )
 
@@ -184,48 +182,9 @@ func TestProvisionJournalRollbackDoesNotDeleteRetainedAccount(t *testing.T) {
 	}
 }
 
-func TestUbuntuRsyslogLogAncestorRequiresExactSystemPolicy(t *testing.T) {
-	group, err := user.LookupGroup("syslog")
-	if err != nil {
-		t.Skip("syslog system group is not available")
-	}
-
-	groupID, err := strconv.Atoi(group.Gid)
-	if err != nil || groupID < 1 {
-		t.Fatalf("syslog group has an invalid GID: %v", err)
-	}
-
-	validStat := &syscall.Stat_t{
-		Uid: 0,
-		Gid: uint32(groupID),
-	}
-
-	if !isUbuntuRsyslogLogAncestor("/var/log", validStat, os.ModeDir|0775) {
-		t.Fatal("the exact root:syslog 0775 /var/log policy must be accepted as a trusted ancestor")
-	}
-
-	if isUbuntuRsyslogLogAncestor("/var/log/nadi", validStat, os.ModeDir|0775) {
-		t.Fatal("the rsyslog exception must not apply to NADI's own log directory")
-	}
-
-	if isUbuntuRsyslogLogAncestor("/var/log", validStat, os.ModeDir|0777) {
-		t.Fatal("world-writable /var/log must be rejected")
-	}
-
-	wrongOwner := *validStat
-	wrongOwner.Uid = 1000
-	if isUbuntuRsyslogLogAncestor("/var/log", &wrongOwner, os.ModeDir|0775) {
-		t.Fatal("non-root-owned /var/log must be rejected")
-	}
-
-	wrongGroup := *validStat
-	wrongGroup.Gid++
-	if isUbuntuRsyslogLogAncestor("/var/log", &wrongGroup, os.ModeDir|0775) {
-		t.Fatal("a group other than the system syslog group must be rejected")
-	}
-
-	if isUbuntuRsyslogLogAncestor("/var/log", validStat, os.ModeDir|0755) {
-		t.Fatal("the exception must not broaden to other /var/log permission modes")
+func TestAgentServiceUsesSystemdJournalWithoutVarLogDirectory(t *testing.T) {
+	if strings.Contains(string(helperAgentUnit), "/var/log") {
+		t.Fatal("Agent service must not depend on a writable /var/log directory")
 	}
 }
 
