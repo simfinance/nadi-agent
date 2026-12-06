@@ -2,10 +2,9 @@
 
 ## Ubuntu rsyslog log-directory compatibility
 
-- Accepts only the exact Ubuntu rsyslog parent-directory policy for `/var/log`: root ownership, the system `syslog` group, and mode `0775`.
-- Does not change, chmod, or chown `/var/log`.
-- Keeps NADI's own `/var/log/nadi` directory restricted to `nadi-agent:nadi-agent` with mode `0750`.
-- Rejects other group-writable or world-writable directory ancestry and preserves transaction journaling and rollback.
+- Removes the unused `/var/log/nadi` provisioning directory and systemd write-path dependency; Agent stdout/stderr remain available through the systemd journal.
+- Leaves Ubuntu's `/var/log` ownership, group, mode, and rsyslog tmpfiles policy untouched.
+- Preserves strict rejection of group/other-writable directory ancestry, transaction journaling, and rollback.
 
 
 
