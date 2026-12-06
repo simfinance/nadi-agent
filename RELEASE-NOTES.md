@@ -1,4 +1,13 @@
-# NADI Agent v0.7.6-rc.3
+# NADI Agent v0.7.6-rc.4
+
+## Ubuntu rsyslog log-directory compatibility
+
+- Retains `/var/log/nadi` as specified, owned by `nadi-agent:nadi-agent` with mode `0750`, and writable by the Agent systemd unit.
+- Accepts `/var/log` only as an ancestor when it exactly matches Ubuntu rsyslog policy: root ownership, system `syslog` group, and mode `0775`.
+- Never changes `/var/log` ownership, group, mode, or rsyslog tmpfiles policy; rejects every other group/other-writable ancestor.
+- Preserves transaction journaling and rollback.
+
+
 
 ## Privileged installer handoff
 
