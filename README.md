@@ -27,20 +27,22 @@ The current development build adds a Central JSON telemetry batch sender, persis
 
 The provisioning helper supports Ubuntu Linux on AMD64 and ARM64 with systemd. One Agent is installed per server and can manage multiple Laravel applications with per-application isolation. The supported platform and Laravel compatibility boundaries are documented in `docs/SUPPORTED-PLATFORMS.md`. The current simpiav2 script is a pilot-specific path, not the generic installation contract.
 
-## Trusted installer bootstrap
+## Two-command installation
 
-The Laravel package and Artisan command must run as the non-root application deployment user. Never run Composer or `php artisan nadi:install` through sudo or from a root shell.
-
-Before the first Artisan installation, infrastructure must provision the root-owned APT bootstrap executable, the dedicated NADI APT source and archive keyring, and the signed, architecture-specific `nadi-provision-helper` package channel through a trusted host-management channel. These are trust prerequisites, not files that Composer or an unprivileged Artisan process can safely install as root. An Ansible role is provided at `infrastructure/ansible/roles/nadi-agent-host-bootstrap`; see its README and `docs/TRUSTED-HELPER-BOOTSTRAP.md` for the required pinned artifacts and trust boundary.
-
-The installer can obtain ordinary host-approved sudo authorization interactively; a NADI-specific sudoers file is not required for an account that already has ordinary sudo rights. After infrastructure has provisioned the initial trust components, the application deployment user runs:
+The customer-facing installation sequence is only:
 
 ```bash
 composer require nadi/laravel-agent
 php artisan nadi:install
 ```
 
-The Composer package never installs, replaces, or bootstraps the root-owned helper. The Debian package contains only the fixed helper executable and no maintainer scripts. The release-candidate helper package is signed and published in the NADI APT RC repository. Production readiness is still blocked on trusted infrastructure deployment of the initial root-owned bootstrap executable, APT source, archive keyring, and disposable-host end-to-end validation.
+Run Composer and Artisan as the non-root Laravel deployment user. The Artisan installer downloads the signed Agent release and the matching host-bootstrap bundle, verifies the release signature and artifact digests, obtains the host-approved sudo authorization interactively when needed, and installs the root-owned bootstrap, dedicated APT trust configuration, and provisioning helper. It then provisions the non-root `nadi-agent` account, protected directories, systemd units, and Agent enrollment.
+
+No Ansible role, preinstalled NADI APT source, manually installed bootstrap executable, manually installed helper package, NADI-specific sudoers file, manual Linux command, or manual systemd configuration is required for the customer installation flow. The installer must stop with a clear diagnostic if the host's existing privilege or infrastructure policy does not permit the requested operation; it must not weaken system permissions or modify firewall, Nginx, or network configuration.
+
+Composer repository access for the private Laravel package and ordinary host-approved sudo authorization remain environment prerequisites. These are not additional NADI installation commands or manual Agent provisioning steps.
+
+The Agent runtime always runs as the dedicated non-root `nadi-agent` user. Enrollment and control-plane startup are handled by Artisan. Application monitoring remains gated until Central approval and a valid, acknowledged Activation Grant are received and verified.
 
 ## Requirements
 
