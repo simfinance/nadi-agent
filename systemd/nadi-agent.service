@@ -29,7 +29,7 @@ ProtectControlGroups=true
 LockPersonality=true
 RestrictSUIDSGID=true
 ReadOnlyPaths=/etc/nadi/keys
-ReadWritePaths=/var/lib/nadi/state /var/lib/nadi/spool /var/lib/nadi/engines
+ReadWritePaths=/var/lib/nadi/state /var/lib/nadi/spool /var/lib/nadi/engines /var/log/nadi
 
 [Install]
 WantedBy=multi-user.target
