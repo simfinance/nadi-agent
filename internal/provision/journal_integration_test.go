@@ -3,10 +3,10 @@ package provision
 import (
 	"os"
 	"os/exec"
-	"path/filepath"
-	"strings"
 	"os/user"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 )
