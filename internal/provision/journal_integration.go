@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/user"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 )
@@ -120,6 +122,31 @@ func prepareAgentDirectoriesJournaled(
 	return nil
 }
 
+func isUbuntuRsyslogLogAncestor(
+	path string,
+	stat *syscall.Stat_t,
+	mode os.FileMode,
+) bool {
+	if path != "/var/log" ||
+		stat == nil ||
+		stat.Uid != 0 ||
+		mode.Perm() != 0775 {
+		return false
+	}
+
+	group, err := user.LookupGroup("syslog")
+	if err != nil {
+		return false
+	}
+
+	groupID, err := strconv.Atoi(group.Gid)
+	if err != nil || groupID < 1 {
+		return false
+	}
+
+	return stat.Gid == uint32(groupID)
+}
+
 func ensureDirectoryTreeJournaled(
 	root string,
 	directory string,
@@ -181,13 +208,17 @@ func ensureDirectoryTreeJournaled(
 				return fmt.Errorf("existing path %s is not a real directory", current)
 			}
 			stat, ok := metadata.Sys().(*syscall.Stat_t)
-			if !ok || metadata.Mode().Perm()&0022 != 0 {
+			isRsyslogLogAncestor := ok &&
+				!isDestination &&
+				isUbuntuRsyslogLogAncestor(current, stat, metadata.Mode())
+
+			if !ok || (metadata.Mode().Perm()&0022 != 0 && !isRsyslogLogAncestor) {
 				return fmt.Errorf("existing directory %s has unsafe ownership or permissions", current)
 			}
 			if int(stat.Uid) != expectedUID || int(stat.Gid) != expectedGID {
 				isRootOwnedAncestor := !isDestination && stat.Uid == 0 && stat.Gid == 0
 				isJournaledAncestor := !isDestination && matchesJournaledDirectory(store, journal, current)
-				if !isRootOwnedAncestor && !isJournaledAncestor {
+				if !isRootOwnedAncestor && !isJournaledAncestor && !isRsyslogLogAncestor {
 					return fmt.Errorf("existing directory %s has unsafe ownership or permissions", current)
 				}
 			}
