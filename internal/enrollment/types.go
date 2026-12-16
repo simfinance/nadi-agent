@@ -14,10 +14,10 @@ type ApplicationInput struct {
 }
 
 type EnrollmentRequest struct {
-	RequestID       string             `json:"request_id"`
-	Server          ServerInfo         `json:"server"`
-	Agent           AgentInfo          `json:"agent"`
-	Applications    []ApplicationInput `json:"applications"`
+	RequestID    string             `json:"request_id"`
+	Server       ServerInfo         `json:"server"`
+	Agent        AgentInfo          `json:"agent"`
+	Applications []ApplicationInput `json:"applications"`
 }
 
 type ServerInfo struct {

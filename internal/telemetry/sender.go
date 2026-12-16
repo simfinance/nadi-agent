@@ -202,7 +202,7 @@ func (s *Sender) Send(ctx context.Context, agentID string, instanceID string, cr
 
 	if strings.TrimSpace(agentID) == "" || strings.TrimSpace(instanceID) == "" {
 		return nil, errors.New("Agent ID and Agent instance ID are required for telemetry delivery")
-}
+	}
 	if !uuidPattern.MatchString(instanceID) {
 		return nil, errors.New("Agent instance ID must be a UUID")
 	}

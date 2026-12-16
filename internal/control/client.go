@@ -7,11 +7,11 @@ import (
 )
 
 type Client struct {
-	BaseURL string
+	BaseURL         string
 	Token           string
 	PollURL         string
 	AgentInstanceID string
-	HTTP    *http.Client
+	HTTP            *http.Client
 }
 
 func NewClient(baseURL string, token string, timeout time.Duration) *Client {

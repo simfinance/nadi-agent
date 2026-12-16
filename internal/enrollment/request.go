@@ -76,7 +76,7 @@ func BuildRequest(agentState state.State, token string, manifest Manifest) ([]by
 	// must not block an otherwise valid Agent enrollment.
 
 	request := EnrollmentRequest{
-		RequestID:       requestID,
+		RequestID: requestID,
 		Server: ServerInfo{
 			Hostname:     hostname,
 			IPAddress:    ipAddress,
