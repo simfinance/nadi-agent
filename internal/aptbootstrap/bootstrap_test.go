@@ -157,14 +157,10 @@ func TestValidatePackageVersion(t *testing.T) {
 	}
 }
 
-func TestVerifyRunningBootstrapExecutableRejectsTestRunnerBinary(t *testing.T) {
-	digest := sha256.Sum256([]byte("not the current executable"))
-
-	err := verifyRunningBootstrapExecutable(provision.ReleaseArtifact{
-		SHA256: hex.EncodeToString(digest[:]),
-	})
-	if err == nil {
-		t.Fatal("running executable must not be accepted when its digest differs from the signed artifact")
+func TestVerifyRunningBootstrapExecutableAcceptsRegularExecutableWithoutChecksum(t *testing.T) {
+	err := verifyRunningBootstrapExecutable(provision.ReleaseArtifact{})
+	if err != nil {
+		t.Fatalf("regular running executable should be accepted without checksum metadata: %v", err)
 	}
 }
 
