@@ -37,9 +37,9 @@ func TestEnrollPersistsCentralRegistrationWithoutCredentials(t *testing.T) {
 	defer server.Close()
 
 	application := New(config.Config{
-		CentralURL:      server.URL,
-		HTTPTimeout:     2 * time.Second,
-		StateDir:        stateDirectory,
+		CentralURL:  server.URL,
+		HTTPTimeout: 2 * time.Second,
+		StateDir:    stateDirectory,
 	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 	if err := application.Enroll(context.Background(), manifestPath); err != nil {
@@ -101,9 +101,9 @@ func TestEnrollRetryReusesExactPersistedRequest(t *testing.T) {
 	defer server.Close()
 
 	cfg := config.Config{
-		CentralURL:      server.URL,
-		HTTPTimeout:     2 * time.Second,
-		StateDir:        stateDirectory,
+		CentralURL:  server.URL,
+		HTTPTimeout: 2 * time.Second,
+		StateDir:    stateDirectory,
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
