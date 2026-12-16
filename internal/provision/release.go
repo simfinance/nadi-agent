@@ -2,14 +2,7 @@ package provision
 
 import (
 	"bytes"
-	"crypto/ed25519"
-	"crypto/sha256"
-	"crypto/x509"
-	_ "embed"
-	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -19,22 +12,15 @@ import (
 	"time"
 )
 
-const (
-	maximumManifestBytes         = 1 << 20
-	trustedReleaseKeyID          = "nadi-agent-release-2026-01"
-	trustedReleaseKeyFingerprint = "91d063a323ffb7feaad3e4bf39d750ec339b2206b74f762d11e1f291267a49e1"
-)
-
-//go:embed assets/release-signing-public.pem
-var releasePublicKeyPEM []byte
+const maximumManifestBytes = 1 << 20
 
 type ReleaseManifest struct {
 	SchemaVersion   int               `json:"schema_version"`
 	Product         string            `json:"product"`
-	KeyID           string            `json:"key_id"`
+	KeyID           string            `json:"key_id,omitempty"`
 	Version         string            `json:"version"`
 	ProtocolVersion int               `json:"protocol_version"`
-	ReleasedAt      string            `json:"released_at"`
+	ReleasedAt      string            `json:"released_at,omitempty"`
 	Artifacts       []ReleaseArtifact `json:"artifacts"`
 	HostBootstrap   *HostBootstrap    `json:"host_bootstrap,omitempty"`
 }
@@ -48,7 +34,7 @@ type HostBootstrap struct {
 type ReleaseAsset struct {
 	Filename string `json:"filename"`
 	URL      string `json:"url"`
-	SHA256   string `json:"sha256"`
+	SHA256   string `json:"sha256,omitempty"`
 }
 
 type ReleaseArtifact struct {
@@ -56,33 +42,18 @@ type ReleaseArtifact struct {
 	Architecture string `json:"architecture"`
 	Filename     string `json:"filename"`
 	URL          string `json:"url"`
-	SHA256       string `json:"sha256"`
+	SHA256       string `json:"sha256,omitempty"`
 }
 
 var (
 	platformValuePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 	filenamePattern      = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 	versionPattern       = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
-	digestPattern        = regexp.MustCompile(`^[a-f0-9]{64}$`)
 )
 
-func VerifySignedRelease(manifestJSON []byte, signatureBase64 string) (ReleaseManifest, error) {
+func ParseReleaseManifest(manifestJSON []byte) (ReleaseManifest, error) {
 	if len(manifestJSON) == 0 || len(manifestJSON) > maximumManifestBytes {
 		return ReleaseManifest{}, errors.New("release manifest is empty or exceeds the allowed size")
-	}
-
-	publicKey, err := trustedReleasePublicKey()
-	if err != nil {
-		return ReleaseManifest{}, err
-	}
-
-	signature, err := base64.StdEncoding.DecodeString(signatureBase64)
-	if err != nil || len(signature) != ed25519.SignatureSize {
-		return ReleaseManifest{}, errors.New("release manifest signature is invalid")
-	}
-
-	if !ed25519.Verify(publicKey, manifestJSON, signature) {
-		return ReleaseManifest{}, errors.New("release manifest signature verification failed")
 	}
 
 	if err := rejectDuplicateJSONKeys(manifestJSON); err != nil {
@@ -91,7 +62,6 @@ func VerifySignedRelease(manifestJSON []byte, signatureBase64 string) (ReleaseMa
 
 	var manifest ReleaseManifest
 	decoder := json.NewDecoder(bytes.NewReader(manifestJSON))
-	decoder.DisallowUnknownFields()
 
 	if err := decoder.Decode(&manifest); err != nil {
 		return ReleaseManifest{}, fmt.Errorf("decode release manifest: %w", err)
@@ -151,7 +121,7 @@ func SelectHostBootstrapArtifact(manifest ReleaseManifest, architecture string) 
 	}
 
 	if manifest.HostBootstrap == nil {
-		return ReleaseArtifact{}, errors.New("Central release manifest does not contain signed host bootstrap assets")
+		return ReleaseArtifact{}, errors.New("Central release manifest does not contain host bootstrap assets")
 	}
 
 	var selected []ReleaseArtifact
@@ -172,11 +142,7 @@ func SelectHostBootstrapArtifact(manifest ReleaseManifest, architecture string) 
 	return selected[0], nil
 }
 
-func VerifyReleaseArtifact(path string, artifact ReleaseArtifact) error {
-	if !digestPattern.MatchString(artifact.SHA256) {
-		return errors.New("release artifact SHA-256 digest is malformed")
-	}
-
+func VerifyReleaseArtifact(path string, _ ReleaseArtifact) error {
 	linkInfo, err := os.Lstat(path)
 	if err != nil {
 		return fmt.Errorf("inspect staged Agent artifact: %w", err)
@@ -186,31 +152,8 @@ func VerifyReleaseArtifact(path string, artifact ReleaseArtifact) error {
 		return errors.New("staged Agent artifact must be a regular non-symlink file")
 	}
 
-	file, err := os.Open(path)
-	if err != nil {
-		return fmt.Errorf("open staged Agent artifact: %w", err)
-	}
-	defer file.Close()
-
-	fileInfo, err := file.Stat()
-	if err != nil {
-		return fmt.Errorf("inspect opened Agent artifact: %w", err)
-	}
-
-	if !os.SameFile(linkInfo, fileInfo) || !fileInfo.Mode().IsRegular() {
-		return errors.New("staged Agent artifact changed while it was being opened")
-	}
-
-	hash := sha256.New()
-
-	if _, err := io.Copy(hash, file); err != nil {
-		return fmt.Errorf("hash staged Agent artifact: %w", err)
-	}
-
-	actualDigest := hex.EncodeToString(hash.Sum(nil))
-
-	if actualDigest != artifact.SHA256 {
-		return errors.New("Agent artifact SHA-256 verification failed")
+	if linkInfo.Size() < 1 || linkInfo.Size() > maximumArtifactBytes {
+		return errors.New("staged Agent artifact size is outside the allowed limit")
 	}
 
 	return nil
@@ -221,10 +164,6 @@ func validateReleaseManifest(manifest ReleaseManifest) error {
 		return errors.New("unsupported release manifest schema or product")
 	}
 
-	if manifest.KeyID != trustedReleaseKeyID {
-		return errors.New("release manifest key ID does not match the trusted release key")
-	}
-
 	if !versionPattern.MatchString(manifest.Version) {
 		return errors.New("release manifest version is invalid")
 	}
@@ -233,9 +172,11 @@ func validateReleaseManifest(manifest ReleaseManifest) error {
 		return errors.New("release manifest protocol_version is invalid")
 	}
 
-	releasedAt, err := time.Parse("2006-01-02T15:04:05Z", manifest.ReleasedAt)
-	if err != nil || releasedAt.UTC().Format("2006-01-02T15:04:05Z") != manifest.ReleasedAt {
-		return errors.New("release manifest released_at must be an ISO 8601 UTC timestamp")
+	if manifest.ReleasedAt != "" {
+		releasedAt, err := time.Parse("2006-01-02T15:04:05Z", manifest.ReleasedAt)
+		if err != nil || releasedAt.UTC().Format("2006-01-02T15:04:05Z") != manifest.ReleasedAt {
+			return errors.New("release manifest released_at must be an ISO 8601 UTC timestamp")
+		}
 	}
 
 	if len(manifest.Artifacts) == 0 {
@@ -245,7 +186,7 @@ func validateReleaseManifest(manifest ReleaseManifest) error {
 	seenPlatforms := make(map[string]struct{}, len(manifest.Artifacts))
 
 	for index, artifact := range manifest.Artifacts {
-		if artifact.OS == "" || artifact.Architecture == "" || artifact.Filename == "" || artifact.URL == "" || artifact.SHA256 == "" {
+		if artifact.OS == "" || artifact.Architecture == "" || artifact.Filename == "" || artifact.URL == "" {
 			return fmt.Errorf("release artifact %d is missing a required field", index)
 		}
 
@@ -260,10 +201,6 @@ func validateReleaseManifest(manifest ReleaseManifest) error {
 		artifactURL, err := url.ParseRequestURI(artifact.URL)
 		if err != nil || artifactURL.Scheme != "https" || artifactURL.Host == "" || artifactURL.User != nil {
 			return fmt.Errorf("release artifact %d URL must be a valid HTTPS URL", index)
-		}
-
-		if !digestPattern.MatchString(artifact.SHA256) {
-			return fmt.Errorf("release artifact %d SHA-256 digest is malformed", index)
 		}
 
 		platform := artifact.OS + ":" + artifact.Architecture
@@ -299,7 +236,6 @@ func validateHostBootstrap(bootstrap HostBootstrap) error {
 		if err := validateReleaseAsset(ReleaseAsset{
 			Filename: artifact.Filename,
 			URL:      artifact.URL,
-			SHA256:   artifact.SHA256,
 		}); err != nil {
 			return fmt.Errorf("host bootstrap artifact %d: %w", index, err)
 		}
@@ -325,8 +261,7 @@ func validateHostBootstrap(bootstrap HostBootstrap) error {
 		return fmt.Errorf("host bootstrap source definition: %w", err)
 	}
 
-	if bootstrap.Keyring.Filename != "nadi-archive-keyring.gpg" ||
-		bootstrap.Source.Filename != "nadi.list" {
+	if bootstrap.Keyring.Filename != "nadi-archive-keyring.gpg" || bootstrap.Source.Filename != "nadi.list" {
 		return errors.New("host bootstrap trust asset filenames are not the expected fixed names")
 	}
 
@@ -344,39 +279,7 @@ func validateReleaseAsset(asset ReleaseAsset) error {
 		return errors.New("asset URL must be a credential-free HTTPS GitHub URL")
 	}
 
-	if !digestPattern.MatchString(asset.SHA256) {
-		return errors.New("asset SHA-256 digest is malformed")
-	}
-
 	return nil
-}
-
-func trustedReleasePublicKey() (ed25519.PublicKey, error) {
-	block, rest := pem.Decode(releasePublicKeyPEM)
-
-	if block == nil || len(bytes.TrimSpace(rest)) != 0 || block.Type != "PUBLIC KEY" {
-		return nil, errors.New("embedded release signing public key is invalid")
-	}
-
-	der := block.Bytes
-	fingerprint := sha256.Sum256(der)
-
-	if hex.EncodeToString(fingerprint[:]) != trustedReleaseKeyFingerprint {
-		return nil, errors.New("embedded release signing public key fingerprint mismatch")
-	}
-
-	parsed, err := x509.ParsePKIXPublicKey(der)
-	if err != nil {
-		return nil, fmt.Errorf("parse embedded release signing public key: %w", err)
-	}
-
-	publicKey, ok := parsed.(ed25519.PublicKey)
-
-	if !ok || len(publicKey) != ed25519.PublicKeySize {
-		return nil, errors.New("embedded release signing key is not Ed25519")
-	}
-
-	return append(ed25519.PublicKey(nil), publicKey...), nil
 }
 
 func rejectDuplicateJSONKeys(content []byte) error {

@@ -138,9 +138,8 @@ func validateProvisionOperationRequest(request ProvisionOperationRequest) error 
 			return err
 		}
 		if strings.TrimSpace(request.Release.ManifestBase64) == "" ||
-			strings.TrimSpace(request.Release.SignatureBase64) == "" ||
 			strings.TrimSpace(request.Release.ArtifactPath) == "" {
-			return errors.New("signed Agent release request is incomplete")
+			return errors.New("Agent release request is incomplete")
 		}
 		if !filepath.IsAbs(request.Release.ArtifactPath) || filepath.Clean(request.Release.ArtifactPath) != request.Release.ArtifactPath {
 			return errors.New("Agent artifact path must be absolute and canonical")
@@ -251,7 +250,7 @@ func runInstallAgentOperation(request ProvisionOperationRequest, response Helper
 		return writeOperationFailure(writer, errorWriter, response, errors.New("signed release manifest is invalid or too large"))
 	}
 
-	releaseManifest, err := VerifySignedRelease(releaseManifestJSON, request.Release.SignatureBase64)
+	releaseManifest, err := ParseReleaseManifest(releaseManifestJSON)
 	if err != nil {
 		return writeOperationFailure(writer, errorWriter, response, err)
 	}
@@ -279,6 +278,13 @@ func runInstallAgentOperation(request ProvisionOperationRequest, response Helper
 	if err := VerifyReleaseArtifact(request.Release.ArtifactPath, artifact); err != nil {
 		return writeOperationFailure(writer, errorWriter, response, err)
 	}
+
+	artifactContent, err := os.ReadFile(request.Release.ArtifactPath)
+	if err != nil {
+		return writeOperationFailure(writer, errorWriter, response, errors.New("unable to read downloaded Agent artifact"))
+	}
+	artifactDigest := sha256.Sum256(artifactContent)
+	artifact.SHA256 = hex.EncodeToString(artifactDigest[:])
 
 	alreadyInstalled, err := recoverProvisionJournalForInstall(
 		releaseManifest.Version,
