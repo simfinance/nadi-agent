@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"nadi-agent/internal/enrollment"
 	"nadi-agent/internal/identity"
