@@ -76,7 +76,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if *verifyExistingIdentity && (*showVersion || *enroll || *manifestPath != "" || *enrollmentTokenStdin || *enrollmentSummaryStdout || *rotateCredential || *deliveryID != "") {
+	if *verifyExistingIdentity && (*showVersion || *enroll || *manifestPath != "" || *enrollmentSummaryStdout || *rotateCredential || *deliveryID != "") {
 		fmt.Fprintln(os.Stderr, "--verify-existing-identity-summary-stdout cannot be combined with other Agent operations")
 		os.Exit(2)
 	}

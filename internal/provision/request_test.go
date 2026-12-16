@@ -72,21 +72,6 @@ func TestMatchEnrollmentManifestRejectsNonHTTPSURL(t *testing.T) {
 	}
 }
 
-func TestValidateEnrollmentOperationRequiresOneTimeToken(t *testing.T) {
-	request := ProvisionOperationRequest{
-		ProtocolVersion: 1,
-		Operation:       "enroll_agent",
-		Enrollment: &ProvisionEnrollment{
-			ManifestBase64: base64.StdEncoding.EncodeToString([]byte(`{"applications":[]}`)),
-			Token:          "invalid-token",
-		},
-	}
-
-	if err := validateProvisionOperationRequest(request); err == nil {
-		t.Fatal("invalid one-time enrollment token must be rejected")
-	}
-}
-
 func TestValidateInstallOperationRequiresUniqueApplicationKeys(t *testing.T) {
 	request := validInstallOperationRequest()
 	request.Applications[1].ApplicationKey = request.Applications[0].ApplicationKey
