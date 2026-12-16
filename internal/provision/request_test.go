@@ -86,8 +86,8 @@ func validInstallOperationRequest() ProvisionOperationRequest {
 		ProtocolVersion: 1,
 		Operation:       "install_agent",
 		Release: &ProvisionReleaseRequest{
-			ManifestBase64:  base64.StdEncoding.EncodeToString([]byte(`{"schema_version":1}`)),
-			ArtifactPath:    "/srv/www/application-one/storage/app/private/nadi/releases/staging/nadi-agent",
+			ManifestBase64: base64.StdEncoding.EncodeToString([]byte(`{"schema_version":1}`)),
+			ArtifactPath:   "/srv/www/application-one/storage/app/private/nadi/releases/staging/nadi-agent",
 		},
 		CentralSourceIPs: []string{"203.0.113.10"},
 		Applications: []ProvisionApplication{

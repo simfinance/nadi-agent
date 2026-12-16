@@ -13,8 +13,8 @@ func TestDecodeProvisionOperationAcceptsInstallWithoutEnrollment(t *testing.T) {
 		ProtocolVersion: 1,
 		Operation:       "install_agent",
 		Release: &ProvisionReleaseRequest{
-			ManifestBase64:  base64.StdEncoding.EncodeToString([]byte(`{"schema_version":1}`)),
-			ArtifactPath:    "/srv/app/storage/app/private/nadi/releases/staging/nadi-agent",
+			ManifestBase64: base64.StdEncoding.EncodeToString([]byte(`{"schema_version":1}`)),
+			ArtifactPath:   "/srv/app/storage/app/private/nadi/releases/staging/nadi-agent",
 		},
 		Applications: []ProvisionApplication{
 			{

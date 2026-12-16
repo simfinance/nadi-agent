@@ -9,8 +9,8 @@ type ProvisionRequest struct {
 }
 
 type ProvisionReleaseRequest struct {
-	ManifestBase64  string `json:"manifest_base64"`
-	ArtifactPath    string `json:"artifact_path"`
+	ManifestBase64 string `json:"manifest_base64"`
+	ArtifactPath   string `json:"artifact_path"`
 }
 
 type ProvisionApplication struct {
