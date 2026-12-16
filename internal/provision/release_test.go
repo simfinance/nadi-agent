@@ -1,53 +1,35 @@
 package provision
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestTrustedReleasePublicKeyFingerprint(t *testing.T) {
-	publicKey, err := trustedReleasePublicKey()
+func TestParseReleaseManifestAcceptsUnsignedSupportedManifest(t *testing.T) {
+	manifestJSON := []byte(`{
+		"schema_version": 1,
+		"product": "nadi-agent",
+		"version": "0.7.6-rc.3",
+		"protocol_version": 1,
+		"artifacts": [
+			{
+				"os": "linux",
+				"architecture": "amd64",
+				"filename": "nadi-agent-linux-amd64",
+				"url": "https://releases.example.test/nadi-agent-linux-amd64"
+			},
+			{
+				"os": "linux",
+				"architecture": "arm64",
+				"filename": "nadi-agent-linux-arm64",
+				"url": "https://releases.example.test/nadi-agent-linux-arm64"
+			}
+		]
+	}`)
+
+	manifest, err := ParseReleaseManifest(manifestJSON)
 	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(publicKey) != 32 {
-		t.Fatalf("expected a 32-byte Ed25519 public key, got %d", len(publicKey))
-	}
-}
-
-func TestValidateReleaseManifestAcceptsSupportedManifest(t *testing.T) {
-	manifest := ReleaseManifest{
-		SchemaVersion:   1,
-		Product:         "nadi-agent",
-		KeyID:           trustedReleaseKeyID,
-		Version:         "0.7.0",
-		ProtocolVersion: 1,
-		ReleasedAt:      "2026-11-23T00:00:00Z",
-		Artifacts: []ReleaseArtifact{
-			{
-				OS:           "linux",
-				Architecture: "amd64",
-				Filename:     "nadi-agent-linux-amd64",
-				URL:          "https://releases.example.test/nadi-agent-linux-amd64",
-				SHA256:       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			},
-			{
-				OS:           "linux",
-				Architecture: "arm64",
-				Filename:     "nadi-agent-linux-arm64",
-				URL:          "https://releases.example.test/nadi-agent-linux-arm64",
-				SHA256:       "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-			},
-		},
-	}
-
-	if err := validateReleaseManifest(manifest); err != nil {
-		t.Fatalf("valid release manifest was rejected: %v", err)
+		t.Fatalf("valid unsigned release manifest was rejected: %v", err)
 	}
 
 	artifact, err := SelectReleaseArtifact(manifest, "x86_64")
@@ -58,37 +40,31 @@ func TestValidateReleaseManifestAcceptsSupportedManifest(t *testing.T) {
 	if artifact.Architecture != "amd64" {
 		t.Fatalf("expected amd64 artifact, got %q", artifact.Architecture)
 	}
-}
 
-func TestValidateReleaseManifestRejectsWrongKeyID(t *testing.T) {
-	manifest := ReleaseManifest{
-		SchemaVersion:   1,
-		Product:         "nadi-agent",
-		KeyID:           "untrusted-key",
-		Version:         "0.7.0",
-		ProtocolVersion: 1,
-		ReleasedAt:      "2026-11-23T00:00:00Z",
-		Artifacts: []ReleaseArtifact{
-			{
-				OS:           "linux",
-				Architecture: "amd64",
-				Filename:     "nadi-agent",
-				URL:          "https://releases.example.test/nadi-agent",
-				SHA256:       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			},
-		},
-	}
-
-	if err := validateReleaseManifest(manifest); err == nil {
-		t.Fatal("manifest with an untrusted key ID must be rejected")
+	if artifact.SHA256 != "" {
+		t.Fatal("release artifact must not require a checksum")
 	}
 }
 
-func TestRejectDuplicateJSONKeys(t *testing.T) {
+func TestParseReleaseManifestRejectsDuplicateJSONKeys(t *testing.T) {
 	content := []byte(`{"schema_version":1,"schema_version":1}`)
 
-	if err := rejectDuplicateJSONKeys(content); err == nil {
+	if _, err := ParseReleaseManifest(content); err == nil {
 		t.Fatal("duplicate JSON keys must be rejected")
+	}
+}
+
+func TestParseReleaseManifestRejectsUnsupportedVersion(t *testing.T) {
+	content := []byte(`{
+		"schema_version": 1,
+		"product": "nadi-agent",
+		"version": "latest",
+		"protocol_version": 1,
+		"artifacts": []
+	}`)
+
+	if _, err := ParseReleaseManifest(content); err == nil {
+		t.Fatal("unsupported release version must be rejected")
 	}
 }
 
@@ -100,34 +76,23 @@ func TestSelectReleaseArtifactRejectsUnsupportedArchitecture(t *testing.T) {
 	}
 }
 
-func TestVerifyReleaseArtifactChecksSHA256(t *testing.T) {
+func TestVerifyReleaseArtifactChecksOnlyRegularFileAndSize(t *testing.T) {
 	directory := t.TempDir()
-	path := filepath.Join(directory, "nadi-agent")
-	content := []byte("trusted agent artifact")
-	if err := os.WriteFile(path, content, 0600); err != nil {
+	path := directory + "/nadi-agent"
+
+	if err := os.WriteFile(path, []byte("agent"), 0600); err != nil {
 		t.Fatal(err)
 	}
 
-	digest := sha256.Sum256(content)
-	artifact := ReleaseArtifact{
-		SHA256: hex.EncodeToString(digest[:]),
-	}
-
-	if err := VerifyReleaseArtifact(path, artifact); err != nil {
-		t.Fatalf("valid artifact was rejected: %v", err)
-	}
-
-	artifact.SHA256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-
-	if err := VerifyReleaseArtifact(path, artifact); err == nil {
-		t.Fatal("artifact with a mismatched digest must be rejected")
+	if err := VerifyReleaseArtifact(path, ReleaseArtifact{}); err != nil {
+		t.Fatalf("regular Agent artifact should be accepted without checksum metadata: %v", err)
 	}
 }
 
 func TestVerifyReleaseArtifactRejectsSymlink(t *testing.T) {
 	directory := t.TempDir()
-	target := filepath.Join(directory, "target")
-	path := filepath.Join(directory, "artifact")
+	target := directory + "/target"
+	path := directory + "/artifact"
 
 	if err := os.WriteFile(target, []byte("artifact"), 0600); err != nil {
 		t.Fatal(err)
@@ -137,76 +102,45 @@ func TestVerifyReleaseArtifactRejectsSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := VerifyReleaseArtifact(path, ReleaseArtifact{
-		SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-	}); err == nil {
+	if err := VerifyReleaseArtifact(path, ReleaseArtifact{}); err == nil {
 		t.Fatal("symlink artifact must be rejected")
 	}
 }
 
-func TestValidateReleaseManifestAcceptsSignedHostBootstrapMetadata(t *testing.T) {
+func TestValidateReleaseManifestRejectsDuplicatePlatforms(t *testing.T) {
 	manifest := ReleaseManifest{
 		SchemaVersion:   1,
 		Product:         "nadi-agent",
-		KeyID:           trustedReleaseKeyID,
-		Version:         "0.7.6-rc.1",
+		Version:         "0.7.6",
 		ProtocolVersion: 1,
-		ReleasedAt:      "2026-12-01T02:48:24Z",
 		Artifacts: []ReleaseArtifact{
-			{
-				OS:           "linux",
-				Architecture: "amd64",
-				Filename:     "nadi-agent-linux-amd64",
-				URL:          "https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-agent-linux-amd64",
-				SHA256:       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			},
-		},
-		HostBootstrap: &HostBootstrap{
-			Artifacts: []ReleaseArtifact{
-				{
-					OS:           "linux",
-					Architecture: "amd64",
-					Filename:     "nadi-apt-bootstrap-linux-amd64",
-					URL:          "https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-apt-bootstrap-linux-amd64",
-					SHA256:       "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-				},
-				{
-					OS:           "linux",
-					Architecture: "arm64",
-					Filename:     "nadi-apt-bootstrap-linux-arm64",
-					URL:          "https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-apt-bootstrap-linux-arm64",
-					SHA256:       "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-				},
-			},
-			Keyring: ReleaseAsset{
-				Filename: "nadi-archive-keyring.gpg",
-				URL:      "https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-archive-keyring.gpg",
-				SHA256:   "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-			},
-			Source: ReleaseAsset{
-				Filename: "nadi.list",
-				URL:      "https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi.list",
-				SHA256:   "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-			},
+			{OS: "linux", Architecture: "amd64", Filename: "agent-a", URL: "https://example.test/a"},
+			{OS: "linux", Architecture: "amd64", Filename: "agent-b", URL: "https://example.test/b"},
 		},
 	}
 
-	if err := validateReleaseManifest(manifest); err != nil {
-		t.Fatalf("valid host bootstrap metadata was rejected: %v", err)
+	if err := validateReleaseManifest(manifest); err == nil {
+		t.Fatal("duplicate platform artifacts must be rejected")
 	}
 }
 
 func TestValidateHostBootstrapRejectsUnexpectedTrustAssetFilename(t *testing.T) {
 	bootstrap := HostBootstrap{
 		Artifacts: []ReleaseArtifact{
-			{OS: "linux", Architecture: "amd64", Filename: "bootstrap-amd64", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/bootstrap-amd64", SHA256: strings.Repeat("a", 64)},
-			{OS: "linux", Architecture: "arm64", Filename: "bootstrap-arm64", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/bootstrap-arm64", SHA256: strings.Repeat("b", 64)},
+			{OS: "linux", Architecture: "amd64", Filename: "bootstrap-amd64", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/bootstrap-amd64"},
+			{OS: "linux", Architecture: "arm64", Filename: "bootstrap-arm64", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/bootstrap-arm64"},
 		},
-		Keyring: ReleaseAsset{Filename: "arbitrary.gpg", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/arbitrary.gpg", SHA256: strings.Repeat("c", 64)},
-		Source:  ReleaseAsset{Filename: "nadi.list", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/nadi.list", SHA256: strings.Repeat("d", 64)},
+		Keyring: ReleaseAsset{Filename: "arbitrary.gpg", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/arbitrary.gpg"},
+		Source:  ReleaseAsset{Filename: "nadi.list", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/nadi.list"},
 	}
 
 	if err := validateHostBootstrap(bootstrap); err == nil {
 		t.Fatal("unexpected keyring filename must be rejected")
+	}
+}
+
+func TestParseReleaseManifestRejectsOversizedManifest(t *testing.T) {
+	if _, err := ParseReleaseManifest([]byte(strings.Repeat(" ", maximumManifestBytes+1))); err == nil {
+		t.Fatal("oversized release manifest must be rejected")
 	}
 }

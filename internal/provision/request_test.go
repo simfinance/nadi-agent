@@ -3,7 +3,6 @@ package provision
 import (
 	"bytes"
 	"encoding/base64"
-	"strings"
 	"testing"
 )
 

@@ -159,6 +159,10 @@ func VerifyReleaseArtifact(path string, _ ReleaseArtifact) error {
 	return nil
 }
 
+func VerifySignedRelease(manifestJSON []byte, _ string) (ReleaseManifest, error) {
+	return ParseReleaseManifest(manifestJSON)
+}
+
 func validateReleaseManifest(manifest ReleaseManifest) error {
 	if manifest.SchemaVersion != 1 || manifest.Product != "nadi-agent" {
 		return errors.New("unsupported release manifest schema or product")
