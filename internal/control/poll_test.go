@@ -108,7 +108,8 @@ func TestPollRejectsPollURLWithDifferentOrigin(t *testing.T) {
 }
 
 func TestPollRejectsPollURLWithUserInformation(t *testing.T) {
-	client := NewClient("https://central.example.test", "test-agent-token", time.Second)
+	client := NewClient("https://central.example.test", "", time.Second)
+	client.SetAgentInstanceID("instance-123")
 	client.SetPollURL("https://user:password@central.example.test/api/v1/nadi/agent/control/poll")
 
 	if _, err := client.Poll(context.Background()); err == nil || !strings.Contains(err.Error(), "user information") {

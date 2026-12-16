@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 	"sync"
 	"testing"
 	"time"
@@ -20,9 +19,8 @@ import (
 	"nadi-agent/internal/state"
 )
 
-func TestEnrollPersistsCentralCredentials(t *testing.T) {
+func TestEnrollPersistsCentralRegistrationWithoutCredentials(t *testing.T) {
 	stateDirectory := t.TempDir()
-	token := strings.Repeat("e", 76)
 	manifestPath := filepath.Join(t.TempDir(), "enrollment.json")
 	manifest := `{"applications":[{"application_key":"portal","application_name":"Portal","environment":"production","base_url":"https://portal.example.test"}]}`
 	if err := os.WriteFile(manifestPath, []byte(manifest), 0600); err != nil {
@@ -34,13 +32,12 @@ func TestEnrollPersistsCentralCredentials(t *testing.T) {
 		if request.Header.Get("Authorization") != "" {
 			t.Errorf("Enrollment request unexpectedly included Authorization")
 		}
-		fmt.Fprintf(writer, `{"success":true,"message":"Enrollment completed","data":{"server_id":"server-1","agent_id":"agent-1","agent_instance_id":"%s","agent_status":"registered","agent_credential":"agent-token","agent_credential_expires_at":"%s","control":{"poll_url":"https://central.example.test/api/v1/nadi/agent/control/poll","poll_interval_seconds":30},"applications":[{"application_id":"app-1","application_key":"portal","application_name":"Portal","environment":"production","registration_id":"registration-1","registration_status":"pending","activation_status":"pending","monitoring_status":"dormant","endpoint":"https://portal.example.test/_nadi/v1","application_credential":"app-token"}]}}`, instanceID, time.Now().UTC().Add(90*24*time.Hour).Format(time.RFC3339))
+		fmt.Fprintf(writer, `{"success":true,"message":"Enrollment completed","data":{"server_id":"server-1","agent_id":"agent-1","agent_instance_id":"%s","agent_status":"registered","control":{"poll_url":"https://central.example.test/api/v1/nadi/agent/control/poll","poll_interval_seconds":30},"applications":[{"application_id":"app-1","application_key":"portal","application_name":"Portal","environment":"production","registration_id":"registration-1","registration_status":"pending","activation_status":"pending","monitoring_status":"dormant","endpoint":"https://portal.example.test/_nadi/v1"}]}}`, instanceID)
 	}))
 	defer server.Close()
 
 	application := New(config.Config{
 		CentralURL:      server.URL,
-		EnrollmentToken: token,
 		HTTPTimeout:     2 * time.Second,
 		StateDir:        stateDirectory,
 	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -59,11 +56,11 @@ func TestEnrollPersistsCentralCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load state after Enrollment: %v", err)
 	}
-	if current.AgentCredential != "agent-token" || current.CentralAgentID != "agent-1" {
-		t.Fatalf("Agent credential or Central ID not persisted: %#v", current)
+	if current.AgentCredential != "" || current.CentralAgentID != "agent-1" {
+		t.Fatalf("unexpected Agent credential or missing Central ID: %#v", current)
 	}
-	if len(current.Applications) != 1 || current.Applications[0].ApplicationCredential != "app-token" {
-		t.Fatalf("application credentials not persisted: %#v", current.Applications)
+	if len(current.Applications) != 1 || current.Applications[0].ApplicationCredential != "" {
+		t.Fatalf("unexpected application credentials: %#v", current.Applications)
 	}
 	if current.PendingEnrollment != nil {
 		t.Fatal("pending Enrollment was not cleared after success")
@@ -105,7 +102,6 @@ func TestEnrollRetryReusesExactPersistedRequest(t *testing.T) {
 
 	cfg := config.Config{
 		CentralURL:      server.URL,
-		EnrollmentToken: strings.Repeat("r", 76),
 		HTTPTimeout:     2 * time.Second,
 		StateDir:        stateDirectory,
 	}

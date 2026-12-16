@@ -51,10 +51,6 @@ func TestCollectUsesOnlyGrantedCapabilities(t *testing.T) {
 
 func TestCollectApplicationMetricsQueueAndScheduler(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.Header.Get("Authorization") != "Bearer app-secret" {
-			http.Error(writer, "unauthorized", http.StatusUnauthorized)
-			return
-		}
 		writer.Header().Set("Content-Type", "application/json")
 		switch request.URL.Path {
 		case "/_nadi/v1/health":
