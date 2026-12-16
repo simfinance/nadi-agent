@@ -81,7 +81,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	if *rotateCredential && (*enroll || *manifestPath != "" || *enrollmentTokenStdin || *enrollmentSummaryStdout || *verifyExistingIdentity) {
+	if *rotateCredential && (*enroll || *manifestPath != "" || *enrollmentSummaryStdout || *verifyExistingIdentity) {
 		fmt.Fprintln(os.Stderr, "--rotate-credential cannot be combined with Enrollment options")
 		os.Exit(2)
 	}

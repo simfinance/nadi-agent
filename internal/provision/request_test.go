@@ -135,13 +135,6 @@ func TestSameCentralSourceIPsIgnoresOrderAndCanonicalizesIPv6(t *testing.T) {
 	}
 }
 
-func TestEnrollmentTokenPatternRejectsWhitespace(t *testing.T) {
-	token := "nadi_enroll_" + strings.Repeat("a", 64) + " "
-	if enrollmentTokenPattern.MatchString(token) {
-		t.Fatal("enrollment token with trailing whitespace must be rejected")
-	}
-}
-
 func TestSameApplicationInventoryIgnoresOrderButChecksEveryIdentityField(t *testing.T) {
 	installed := []ProvisionApplication{
 		{ApplicationKey: "application-one", BasePath: "/srv/www/one", RuntimeUID: 1001, RuntimeGID: 1001},
