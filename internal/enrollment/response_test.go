@@ -2,13 +2,11 @@ package enrollment
 
 import (
 	"testing"
-	"time"
 
 	"nadi-agent/internal/state"
 )
 
-func TestApplyResponsePersistsIssuedCredentials(t *testing.T) {
-	expiry := time.Now().UTC().Add(90 * 24 * time.Hour).Format(time.RFC3339)
+func TestApplyResponsePersistsRegistrationWithoutCredentials(t *testing.T) {
 	current := state.State{
 		AgentInstanceID:  "instance-123",
 		EnrollmentStatus: "unregistered",
@@ -20,8 +18,6 @@ func TestApplyResponsePersistsIssuedCredentials(t *testing.T) {
 			AgentID:                  "agent-123",
 			AgentInstanceID:          "instance-123",
 			AgentStatus:              "registered",
-			AgentCredential:          "agent-secret",
-			AgentCredentialExpiresAt: expiry,
 			Control: ControlInfo{
 				PollURL:             "https://central.example.test/api/v1/nadi/agent/control/poll",
 				PollIntervalSeconds: 30,
@@ -37,7 +33,6 @@ func TestApplyResponsePersistsIssuedCredentials(t *testing.T) {
 					ActivationStatus:      "pending",
 					MonitoringStatus:      "dormant",
 					Endpoint:              "https://portal.example.test/_nadi/v1",
-					ApplicationCredential: "application-secret",
 				},
 			},
 		},
@@ -49,12 +44,6 @@ func TestApplyResponsePersistsIssuedCredentials(t *testing.T) {
 	updated, err := ApplyResponse(current, response, expected)
 	if err != nil {
 		t.Fatalf("ApplyResponse returned error: %v", err)
-	}
-	if updated.AgentCredential != "agent-secret" {
-		t.Fatal("Agent credential was not persisted in returned state")
-	}
-	if updated.Applications[0].ApplicationCredential != "application-secret" {
-		t.Fatal("application credential was not persisted in returned state")
 	}
 	if updated.PendingEnrollment != nil {
 		t.Fatal("pending Enrollment request was not cleared")

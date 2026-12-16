@@ -13,10 +13,6 @@ func TestCollectUsesOnlyGrantedCapabilities(t *testing.T) {
 	calls := make([]string, 0)
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		calls = append(calls, request.URL.Path)
-		if request.Header.Get("Authorization") != "Bearer app-secret" {
-			http.Error(writer, "unauthorized", http.StatusUnauthorized)
-			return
-		}
 		writer.Header().Set("Content-Type", "application/json")
 		switch request.URL.Path {
 		case "/_nadi/v1/health":
@@ -165,9 +161,6 @@ func TestCollectApplicationLogsUsesExistingBridgeSummaryEndpoint(t *testing.T) {
 		requestCount++
 		if request.URL.Path != "/_nadi/v1/logs/application" {
 			t.Fatalf("unexpected Bridge path %q", request.URL.Path)
-		}
-		if request.Header.Get("Authorization") != "Bearer app-credential" {
-			t.Fatal("application credential was not used for Bridge request")
 		}
 		writer.Header().Set("Content-Type", "application/json")
 		_, _ = writer.Write([]byte(`{

@@ -64,15 +64,24 @@ func TestValidateManifestRejectsDuplicateApplicationKeys(t *testing.T) {
 	}
 }
 
-func TestBuildRequestRequires76CharacterEnrollmentToken(t *testing.T) {
+func TestBuildRequestDoesNotIncludeEnrollmentToken(t *testing.T) {
 	manifest := Manifest{
 		Applications: []ApplicationInput{
 			{ApplicationKey: "portal", ApplicationName: "Portal", Environment: "production", BaseURL: "https://portal.example.test"},
 		},
 	}
 
-	if _, _, err := BuildRequest(state.State{AgentInstanceID: "instance", Hostname: "host"}, "short", manifest); err == nil {
-		t.Fatal("expected invalid Enrollment token length to be rejected")
+	body, _, err := BuildRequest(state.State{AgentInstanceID: "instance", Hostname: "host"}, "", manifest)
+	if err != nil {
+		t.Fatalf("BuildRequest returned error without an enrollment token: %v", err)
+	}
+
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal(body, &payload); err != nil {
+		t.Fatalf("decode Enrollment payload: %v", err)
+	}
+	if _, exists := payload["enrollment_token"]; exists {
+		t.Fatal("simplified Enrollment payload must not contain enrollment_token")
 	}
 }
 

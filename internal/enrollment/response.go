@@ -29,18 +29,6 @@ func ApplyResponse(current state.State, response Response, expected []Applicatio
 	if data.AgentStatus != "registered" {
 		return current, fmt.Errorf("Enrollment response has unexpected agent_status %q", data.AgentStatus)
 	}
-	if strings.TrimSpace(data.AgentCredential) == "" {
-		return current, errors.New("Enrollment response is missing agent_credential")
-	}
-
-	credentialExpiry, err := time.Parse(time.RFC3339, data.AgentCredentialExpiresAt)
-	if err != nil {
-		return current, fmt.Errorf("Enrollment response has invalid agent_credential_expires_at: %w", err)
-	}
-	if !credentialExpiry.After(time.Now().UTC()) {
-		return current, errors.New("Enrollment response agent credential is already expired")
-	}
-
 	pollURL, err := url.ParseRequestURI(data.Control.PollURL)
 	if err != nil || pollURL.Scheme != "https" || pollURL.Host == "" {
 		return current, errors.New("Enrollment response contains an invalid HTTPS control.poll_url")
@@ -74,10 +62,6 @@ func ApplyResponse(current state.State, response Response, expected []Applicatio
 			return current, fmt.Errorf("Enrollment response contains duplicate application_key %q", application.ApplicationKey)
 		}
 		seenKeys[application.ApplicationKey] = struct{}{}
-		if application.ApplicationCredential == "" {
-			return current, fmt.Errorf("Enrollment response application %q is missing application_credential", application.ApplicationID)
-		}
-
 		endpoint, err := url.ParseRequestURI(application.Endpoint)
 		if err != nil || endpoint.Scheme != "https" || endpoint.Host == "" {
 			return current, fmt.Errorf("Enrollment response application %q has an invalid HTTPS endpoint", application.ApplicationID)
@@ -99,8 +83,6 @@ func ApplyResponse(current state.State, response Response, expected []Applicatio
 
 	current.CentralServerID = data.ServerID
 	current.CentralAgentID = data.AgentID
-	current.AgentCredential = data.AgentCredential
-	current.AgentCredentialExpiresAt = credentialExpiry.UTC()
 	current.ControlPollURL = data.Control.PollURL
 	current.PollIntervalSeconds = data.Control.PollIntervalSeconds
 	current.Applications = applications

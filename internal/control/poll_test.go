@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -10,7 +11,7 @@ import (
 	"time"
 )
 
-func TestPollSendsAuthenticatedPOSTAndDecodesResponse(t *testing.T) {
+func TestPollSendsAgentIdentityPOSTAndDecodesResponse(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
 			t.Errorf("expected POST, got %s", request.Method)
@@ -18,8 +19,17 @@ func TestPollSendsAuthenticatedPOSTAndDecodesResponse(t *testing.T) {
 		if request.URL.Path != PollPath {
 			t.Errorf("unexpected request path: %s", request.URL.Path)
 		}
-		if request.Header.Get("Authorization") != "Bearer test-agent-token" {
-			t.Errorf("missing bearer authentication header")
+		if request.Header.Get("Authorization") != "" {
+			t.Errorf("Control Poll must not send a Bearer token")
+		}
+		var payload struct {
+			AgentInstanceID string `json:"agent_instance_id"`
+		}
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil {
+			t.Errorf("decode Control Poll identity: %v", err)
+		}
+		if payload.AgentInstanceID != "instance-123" {
+			t.Errorf("unexpected Agent instance ID: %q", payload.AgentInstanceID)
 		}
 		if request.Header.Get("Content-Type") != "application/json" {
 			t.Errorf("unexpected Content-Type: %s", request.Header.Get("Content-Type"))
@@ -30,7 +40,8 @@ func TestPollSendsAuthenticatedPOSTAndDecodesResponse(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewClient(server.URL, "test-agent-token", 2*time.Second)
+	client := NewClient(server.URL, "", 2*time.Second)
+	client.SetAgentInstanceID("instance-123")
 	data, err := client.Poll(context.Background())
 	if err != nil {
 		t.Fatalf("Poll returned error: %v", err)
@@ -47,10 +58,10 @@ func TestPollSendsAuthenticatedPOSTAndDecodesResponse(t *testing.T) {
 	}
 }
 
-func TestPollRejectsMissingToken(t *testing.T) {
+func TestPollRejectsMissingAgentInstanceID(t *testing.T) {
 	client := NewClient("https://central.example.test", "", time.Second)
 	if _, err := client.Poll(context.Background()); err == nil {
-		t.Fatal("expected missing token error")
+		t.Fatal("expected missing Agent instance ID error")
 	}
 }
 
@@ -60,7 +71,8 @@ func TestPollRejectsCentralHTTPError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewClient(server.URL, "bad-token", time.Second)
+	client := NewClient(server.URL, "", time.Second)
+	client.SetAgentInstanceID("instance-123")
 	_, err := client.Poll(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "HTTP 401") {
 		t.Fatalf("expected HTTP 401 error, got: %v", err)
@@ -86,7 +98,8 @@ func TestValidatePollDataRejectsIncompleteGrant(t *testing.T) {
 }
 
 func TestPollRejectsPollURLWithDifferentOrigin(t *testing.T) {
-	client := NewClient("https://central.example.test", "test-agent-token", time.Second)
+	client := NewClient("https://central.example.test", "", time.Second)
+	client.SetAgentInstanceID("instance-123")
 	client.SetPollURL("https://attacker.example.test/api/v1/nadi/agent/control/poll")
 
 	if _, err := client.Poll(context.Background()); err == nil || !strings.Contains(err.Error(), "origin does not match") {
@@ -116,7 +129,8 @@ func TestPollDoesNotFollowRedirects(t *testing.T) {
 	}))
 	defer source.Close()
 
-	client := NewClient(source.URL, "test-agent-token", time.Second)
+	client := NewClient(source.URL, "", time.Second)
+	client.SetAgentInstanceID("instance-123")
 	if _, err := client.Poll(context.Background()); err == nil || !strings.Contains(err.Error(), "HTTP 307") {
 		t.Fatalf("expected redirect response to be rejected, got: %v", err)
 	}

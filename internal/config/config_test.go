@@ -33,15 +33,15 @@ func TestValidateAcceptsHTTPSCentralURL(t *testing.T) {
 	}
 }
 
-func TestLoadDisablesLogTelemetryByDefault(t *testing.T) {
+func TestLoadEnablesLogTelemetryByDefault(t *testing.T) {
 	t.Setenv("NADI_AGENT_LOG_TELEMETRY_ENABLED", "")
 	t.Setenv("NADI_CENTRAL_URL", "https://central.example.test")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("load default config: %v", err)
 	}
-	if cfg.LogTelemetryEnabled {
-		t.Fatal("Agent log telemetry must be disabled by default")
+	if !cfg.LogTelemetryEnabled {
+		t.Fatal("Agent application log telemetry must be enabled by default")
 	}
 }
 

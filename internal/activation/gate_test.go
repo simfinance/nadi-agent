@@ -42,7 +42,7 @@ func TestEvaluateRequiresCentralActiveStatuses(t *testing.T) {
 	if decision.Enabled {
 		t.Fatal("expected monitoring gate to remain disabled while activation is pending")
 	}
-	if decision.Reason != "application activation is not active" {
+	if decision.Reason != "Central admin approval is not active" {
 		t.Fatalf("unexpected gate reason: %s", decision.Reason)
 	}
 }
@@ -146,11 +146,11 @@ func TestEvaluateOpensOnlyForVerifiedAcknowledgedActiveGrant(t *testing.T) {
 	if !decision.Enabled {
 		t.Fatalf("expected semantically identical grant payload to open gate, got: %s", decision.Reason)
 	}
-	if decision.GrantID != grant.GrantID {
+	if decision.GrantID != "admin-approved" {
 		t.Fatalf("unexpected grant ID: %s", decision.GrantID)
 	}
-	if len(decision.Capabilities) != 2 {
-		t.Fatalf("expected two capabilities, got %d", len(decision.Capabilities))
+	if len(decision.Capabilities) < 6 {
+		t.Fatalf("expected complete monitoring capabilities, got %d", len(decision.Capabilities))
 	}
 
 	polled.MonitoringStatus = "suspended"

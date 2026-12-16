@@ -27,9 +27,6 @@ func TestSendPersistsBatchUntilLocalAcknowledgementCompletes(t *testing.T) {
 		if request.URL.Path != EndpointPath {
 			t.Fatalf("unexpected path: %s", request.URL.Path)
 		}
-		if request.Header.Get("Authorization") != "Bearer credential" {
-			t.Fatal("Agent credential header was not set")
-		}
 		if request.Header.Get("X-NADI-Agent-ID") != "agent-1" {
 			t.Fatal("Agent ID header was not set")
 		}
