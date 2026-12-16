@@ -679,17 +679,7 @@ func writeEnrollmentManifest(content []byte, identity helperRuntimeIdentity) (st
 	return path, cleanup, nil
 }
 
-func runAgentEnrollment(manifestPath string, token []byte, identity helperRuntimeIdentity) ([]byte, error) {
-	defer func() {
-		for index := range token {
-			token[index] = 0
-		}
-	}()
-
-	if len(token) == 0 {
-		return nil, errors.New("enrollment token is empty")
-	}
-
+func runAgentEnrollment(manifestPath string, identity helperRuntimeIdentity) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 
@@ -698,7 +688,6 @@ func runAgentEnrollment(manifestPath string, token []byte, identity helperRuntim
 		agentBinaryPath,
 		"--enroll",
 		"--manifest", manifestPath,
-		"--enrollment-token-stdin",
 		"--enrollment-summary-stdout",
 	)
 	command.Env = []string{
@@ -719,11 +708,6 @@ func runAgentEnrollment(manifestPath string, token []byte, identity helperRuntim
 		Setpgid: true,
 	}
 
-	tokenInput := make([]byte, len(token)+1)
-	copy(tokenInput, token)
-	tokenInput[len(tokenInput)-1] = '\n'
-	command.Stdin = bytes.NewReader(tokenInput)
-
 	var stdout boundedBuffer
 	var stderr boundedBuffer
 	stdout.maximum = maximumHelperOutput
@@ -731,15 +715,11 @@ func runAgentEnrollment(manifestPath string, token []byte, identity helperRuntim
 	command.Stdout = &stdout
 	command.Stderr = &stderr
 
-	runErr := command.Run()
-	for index := range tokenInput {
-		tokenInput[index] = 0
-	}
-
-	if runErr != nil {
+	if err := command.Run(); err != nil {
 		if ctx.Err() != nil {
 			return nil, errors.New("Agent enrollment command timed out; Central outcome is unknown")
 		}
+
 		return nil, errors.New("Agent enrollment command failed; Central outcome is unknown")
 	}
 

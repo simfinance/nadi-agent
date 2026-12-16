@@ -183,9 +183,8 @@ func validateProvisionOperationRequest(request ProvisionOperationRequest) error 
 		if request.Release != nil || len(request.Applications) != 0 || request.Enrollment == nil {
 			return errors.New("enroll_agent accepts only the enrollment manifest and one-time token")
 		}
-		if strings.TrimSpace(request.Enrollment.ManifestBase64) == "" ||
-			!enrollmentTokenPattern.MatchString(request.Enrollment.Token) {
-			return errors.New("enroll_agent enrollment manifest or one-time token is invalid")
+		if strings.TrimSpace(request.Enrollment.ManifestBase64) == "" {
+			return errors.New("enroll_agent enrollment manifest is required")
 		}
 	case "start_agent":
 		if request.Release != nil || len(request.Applications) != 0 || request.Enrollment != nil {
@@ -1250,11 +1249,9 @@ func runEnrollAgentOperation(request ProvisionOperationRequest, response HelperR
 	response.EnrollmentStatus = "unknown"
 	response.RetrySafe = false
 
-	enrollmentToken := []byte(request.Enrollment.Token)
-	request.Enrollment.Token = ""
-	summaryJSON, err := runAgentEnrollment(manifestPath, enrollmentToken, identity)
+	summaryJSON, err := runAgentEnrollment(manifestPath, identity)
 	if err != nil {
-		response.Message = "Agent enrollment outcome is uncertain. Preserve local state and do not retry with a new token."
+		response.Message = "Agent enrollment outcome is uncertain. Preserve local state and reconcile Central registration before retrying."
 		writeHelperResponse(writer, response)
 		fmt.Fprintln(errorWriter, response.Message)
 		return 1

@@ -81,7 +81,6 @@ func TestDecodeProvisionOperationAcceptsEnrollmentOnly(t *testing.T) {
 		Operation:       "enroll_agent",
 		Enrollment: &ProvisionEnrollment{
 			ManifestBase64: base64.StdEncoding.EncodeToString([]byte(manifest)),
-			Token:          "nadi_enroll_" + strings.Repeat("a", 64),
 		},
 	}
 
@@ -96,6 +95,9 @@ func TestDecodeProvisionOperationAcceptsEnrollmentOnly(t *testing.T) {
 	}
 	if decoded.Release != nil || len(decoded.Applications) != 0 || decoded.Enrollment == nil {
 		t.Fatalf("enroll_agent accepted unexpected fields: %#v", decoded)
+	}
+	if decoded.Enrollment.ManifestBase64 == "" {
+		t.Fatal("enroll_agent must include the application manifest")
 	}
 }
 

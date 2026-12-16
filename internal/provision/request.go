@@ -1,10 +1,6 @@
 package provision
 
-import "regexp"
-
 const maximumProvisionRequestBytes = 64 * 1024
-
-var enrollmentTokenPattern = regexp.MustCompile(`^nadi_enroll_[a-f0-9]{64}$`)
 
 type ProvisionRequest struct {
 	Release          ProvisionReleaseRequest
@@ -27,7 +23,6 @@ type ProvisionApplication struct {
 
 type ProvisionEnrollment struct {
 	ManifestBase64 string `json:"manifest_base64"`
-	Token          string `json:"token"`
 }
 
 type provisionEnrollmentManifest struct {
