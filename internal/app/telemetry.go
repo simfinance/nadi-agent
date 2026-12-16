@@ -385,7 +385,8 @@ func buildDatabaseTelemetryInputs(
 	}
 
 	var databaseMetric struct {
-		Status string `json:"status"`
+		Status    string `json:"status"`
+		ErrorCode string `json:"error_code"`
 	}
 	if err := json.Unmarshal(databaseMetricsData, &databaseMetric); err != nil {
 		return nil, fmt.Errorf("decode database metric status: %w", err)
@@ -394,14 +395,17 @@ func buildDatabaseTelemetryInputs(
 		return nil, fmt.Errorf("unsupported database metric status %q", databaseMetric.Status)
 	}
 
-	inputs = append(inputs, telemetry.InputRecord{
-		Stream:        "database_metrics",
-		ObservedAt:    record.Timestamp,
-		CollectedAt:   record.Timestamp,
-		ApplicationID: &applicationID,
-		Data:          databaseMetricsData,
-		Source:        source,
-	})
+	if databaseMetric.ErrorCode != "unsupported_database_driver" &&
+		databaseMetric.ErrorCode != "no_database_connections_configured" {
+		inputs = append(inputs, telemetry.InputRecord{
+			Stream:        "database_metrics",
+			ObservedAt:    record.Timestamp,
+			CollectedAt:   record.Timestamp,
+			ApplicationID: &applicationID,
+			Data:          databaseMetricsData,
+			Source:        source,
+		})
+	}
 
 	return inputs, nil
 }

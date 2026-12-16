@@ -189,6 +189,35 @@ func TestDeliverTelemetryAcknowledgesServerAndApplicationSpoolsAfterCentralACK(t
 					return
 				}
 				expectedStreams[record.Stream] = true
+
+				switch record.Stream {
+				case "database_metrics":
+					var databaseMetric map[string]json.RawMessage
+					if err := json.Unmarshal(record.Data, &databaseMetric); err != nil {
+						t.Errorf("decode database metric record: %v", err)
+						break
+					}
+					if _, found := databaseMetric["connections"]; found {
+						t.Error("database_metrics must not include the connections collection")
+					}
+					if string(databaseMetric["status"]) != `"ok"` {
+						t.Errorf("unexpected default database status: %s", databaseMetric["status"])
+					}
+				case "database_connections":
+					var databaseConnections struct {
+						Connections map[string]struct {
+							Status string `json:"status"`
+						} `json:"connections"`
+					}
+					if err := json.Unmarshal(record.Data, &databaseConnections); err != nil {
+						t.Errorf("decode database connections record: %v", err)
+						break
+					}
+					if databaseConnections.Connections["mysql"].Status != "up" ||
+						databaseConnections.Connections["reporting"].Status != "down" {
+						t.Errorf("database connection states were not preserved: %#v", databaseConnections.Connections)
+					}
+				}
 			}
 			for stream, found := range expectedStreams {
 				if !found {
