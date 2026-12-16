@@ -130,7 +130,7 @@ func (a *App) deliverTelemetry(
 			maximumRecordsPerSnapshot++
 		}
 		if hasCapability(decision.Capabilities, appmonitor.CapabilityDatabaseMonitoring) {
-			maximumRecordsPerSnapshot++
+			maximumRecordsPerSnapshot += 2
 		}
 		if hasCapability(decision.Capabilities, appmonitor.CapabilityApplicationLogs) {
 			maximumRecordsPerSnapshot += 100
@@ -195,14 +195,16 @@ func (a *App) deliverTelemetry(
 			if hasCapability(decision.Capabilities, appmonitor.CapabilityDatabaseMonitoring) &&
 				(record.Payload.Database.Status == appmonitor.StatusAvailable || record.Payload.Database.Status == appmonitor.StatusDegraded) &&
 				len(record.Payload.Database.Data) > 0 {
-				inputs = append(inputs, telemetry.InputRecord{
-					Stream:        "database_metrics",
-					ObservedAt:    record.Timestamp,
-					CollectedAt:   record.Timestamp,
-					ApplicationID: &applicationID,
-					Data:          append(json.RawMessage(nil), record.Payload.Database.Data...),
-					Source:        source,
-				})
+				databaseInputs, err := buildDatabaseTelemetryInputs(
+					record,
+					applicationID,
+					source,
+				)
+				if err != nil {
+					return fmt.Errorf("build database telemetry for %s: %w", application.ApplicationID, err)
+				}
+
+				inputs = append(inputs, databaseInputs...)
 			}
 
 			if hasCapability(decision.Capabilities, appmonitor.CapabilityQueueMonitoring) &&
@@ -321,6 +323,87 @@ func (a *App) deliverTelemetry(
 		"quarantine_status_counts", quarantineStatuses,
 	)
 	return nil
+}
+
+func buildDatabaseTelemetryInputs(
+	record appspool.Record,
+	applicationID string,
+	source telemetry.Source,
+) ([]telemetry.InputRecord, error) {
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal(record.Payload.Database.Data, &payload); err != nil {
+		return nil, fmt.Errorf("decode database probe payload: %w", err)
+	}
+
+	inputs := make([]telemetry.InputRecord, 0, 2)
+	connectionsPayload := make(map[string]json.RawMessage)
+
+	for _, field := range []string{
+		"connections_status",
+		"connection_count",
+		"up_count",
+		"down_count",
+		"checked_at",
+		"connections",
+	} {
+		if value, found := payload[field]; found {
+			connectionsPayload[field] = append(json.RawMessage(nil), value...)
+		}
+	}
+
+	if connections, found := connectionsPayload["connections"]; found &&
+		len(connections) > 0 &&
+		string(connections) != "null" {
+		data, err := json.Marshal(connectionsPayload)
+		if err != nil {
+			return nil, fmt.Errorf("encode database connections telemetry: %w", err)
+		}
+
+		inputs = append(inputs, telemetry.InputRecord{
+			Stream:        "database_connections",
+			ObservedAt:    record.Timestamp,
+			CollectedAt:   record.Timestamp,
+			ApplicationID: &applicationID,
+			Data:          data,
+			Source:        source,
+		})
+	}
+
+	for _, field := range []string{
+		"connections_status",
+		"connection_count",
+		"up_count",
+		"down_count",
+		"connections",
+	} {
+		delete(payload, field)
+	}
+
+	databaseMetricsData, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("encode database probe metrics: %w", err)
+	}
+
+	var databaseMetric struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(databaseMetricsData, &databaseMetric); err != nil {
+		return nil, fmt.Errorf("decode database metric status: %w", err)
+	}
+	if databaseMetric.Status != "ok" && databaseMetric.Status != "failed" {
+		return nil, fmt.Errorf("unsupported database metric status %q", databaseMetric.Status)
+	}
+
+	inputs = append(inputs, telemetry.InputRecord{
+		Stream:        "database_metrics",
+		ObservedAt:    record.Timestamp,
+		CollectedAt:   record.Timestamp,
+		ApplicationID: &applicationID,
+		Data:          databaseMetricsData,
+		Source:        source,
+	})
+
+	return inputs, nil
 }
 
 func applicationTelemetryAllowed(

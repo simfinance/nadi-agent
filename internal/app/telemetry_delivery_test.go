@@ -165,12 +165,14 @@ func TestDeliverTelemetryAcknowledgesServerAndApplicationSpoolsAfterCentralACK(t
 			}
 		case 2:
 			expectedStreams := map[string]bool{
-				"application_metrics": false,
-				"queue_metrics":       false,
-				"scheduler_metrics":   false,
+				"application_metrics":  false,
+				"database_metrics":     false,
+				"database_connections": false,
+				"queue_metrics":        false,
+				"scheduler_metrics":    false,
 			}
 			if len(batch.Records) != len(expectedStreams) {
-				t.Errorf("expected application, queue, and scheduler streams: %#v", batch.Records)
+				t.Errorf("expected application, database, queue, and scheduler streams: %#v", batch.Records)
 				writer.WriteHeader(http.StatusBadRequest)
 				return
 			}
@@ -358,6 +360,24 @@ func newTelemetryDeliveryTestAgent(
 			Status: appmonitor.StatusAvailable,
 			Data:   json.RawMessage(`{"status":"ok"}`),
 		},
+		Database: appmonitor.EndpointResult{
+			Status: appmonitor.StatusAvailable,
+			Data: json.RawMessage(`{
+				"status":"ok",
+				"driver":"mysql",
+				"latency_ms":2.5,
+				"checked_at":"2026-12-16T00:00:00Z",
+				"cache_hit":false,
+				"connections_status":"degraded",
+				"connection_count":2,
+				"up_count":1,
+				"down_count":1,
+				"connections":{
+					"mysql":{"status":"up","driver":"mysql","latency_ms":2.5},
+					"reporting":{"status":"down","driver":"pgsql","error_code":"database_connection_failed"}
+				}
+			}`),
+		},
 		Queue: appmonitor.EndpointResult{
 			Status: appmonitor.StatusAvailable,
 			Data:   json.RawMessage(`{"status":"ok","pending_jobs":2}`),
@@ -396,6 +416,7 @@ func newTelemetryDeliveryTestAgent(
 			Capabilities: []string{
 				"server_metrics",
 				appmonitor.CapabilityApplicationMetrics,
+				appmonitor.CapabilityDatabaseMonitoring,
 				appmonitor.CapabilityQueueMonitoring,
 				appmonitor.CapabilitySchedulerMonitoring,
 			},
