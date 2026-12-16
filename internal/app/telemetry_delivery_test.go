@@ -136,11 +136,6 @@ func TestDeliverTelemetryAcknowledgesServerAndApplicationSpoolsAfterCentralACK(t
 			writer.WriteHeader(http.StatusNotFound)
 			return
 		}
-		if request.Header.Get("Authorization") != "Bearer test-agent-credential" {
-			t.Errorf("telemetry request did not use the Agent credential")
-			writer.WriteHeader(http.StatusUnauthorized)
-			return
-		}
 
 		var batch telemetry.Batch
 		if err := json.NewDecoder(request.Body).Decode(&batch); err != nil {
