@@ -141,28 +141,6 @@ func (c *Collector) Collect(
 		return snapshot
 	}
 
-	if strings.TrimSpace(credential) == "" {
-		failure := endpointFailure(now, "application_credential_unavailable")
-		if hasCapability(capabilities, CapabilityApplicationMetrics) {
-			snapshot.Health = failure
-			snapshot.Info = failure
-			snapshot.Metrics = failure
-		}
-		if hasCapability(capabilities, CapabilityDatabaseMonitoring) {
-			snapshot.Database = failure
-		}
-		if hasCapability(capabilities, CapabilityQueueMonitoring) {
-			snapshot.Queue = failure
-		}
-		if hasCapability(capabilities, CapabilitySchedulerMonitoring) {
-			snapshot.Scheduler = failure
-		}
-		if hasCapability(capabilities, CapabilityApplicationLogs) {
-			snapshot.Logs = failure
-		}
-		return snapshot
-	}
-
 	if hasCapability(capabilities, CapabilityApplicationMetrics) {
 		snapshot.Health = c.get(ctx, baseURL, credential, "health", now)
 		snapshot.Info = c.get(ctx, baseURL, credential, "info", now)
@@ -202,7 +180,6 @@ func (c *Collector) get(
 	if err != nil {
 		return endpointFailure(checkedAt, "request_creation_failed")
 	}
-	request.Header.Set("Authorization", "Bearer "+credential)
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("User-Agent", "NADI-Agent-Laravel-Monitor/1")
 

@@ -14,7 +14,6 @@ type ApplicationInput struct {
 }
 
 type EnrollmentRequest struct {
-	EnrollmentToken string             `json:"enrollment_token"`
 	RequestID       string             `json:"request_id"`
 	Server          ServerInfo         `json:"server"`
 	Agent           AgentInfo          `json:"agent"`

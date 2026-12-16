@@ -129,39 +129,8 @@ func (a *App) Run(ctx context.Context) error {
 		"state_dir", a.config.StateDir,
 	)
 
-	if agentState.CredentialRotation != nil {
-		if a.config.AgentToken != "" {
-			return fmt.Errorf("NADI_AGENT_TOKEN override is incompatible with a pending credential rotation")
-		}
-		if err := a.resumeCredentialRotation(ctx, store, &agentState); err != nil {
-			a.logger.Warn("Pending credential rotation will be resumed before Control Poll", "error", err)
-		}
-		agentState, err = store.Load()
-		if err != nil {
-			return fmt.Errorf("reload Agent state after credential rotation recovery: %w", err)
-		}
-	}
-
-	token := a.config.AgentToken
-	if token == "" {
-		token = agentState.AgentCredential
-	}
-
-	if token != "" && a.config.AgentToken == "" && !agentState.AgentCredentialExpiresAt.IsZero() && !agentState.AgentCredentialExpiresAt.After(time.Now().UTC()) {
-		a.logger.Warn("Persisted Agent credential has expired; Control Poll remains disabled")
-		token = ""
-	}
-
-	if token == "" {
-		a.logger.Warn("Control Poll is waiting for an active Agent credential")
-		<-ctx.Done()
-		a.logger.Info("NADI Agent core is shutting down")
-		a.controlHTTP.HTTP.CloseIdleConnections()
-		return nil
-	}
-
-	a.controlHTTP.SetToken(token)
 	a.controlHTTP.SetPollURL(agentState.ControlPollURL)
+	a.controlHTTP.SetAgentInstanceID(agentState.AgentInstanceID)
 	if agentState.PollIntervalSeconds > 0 {
 		a.config.PollInterval = time.Duration(agentState.PollIntervalSeconds) * time.Second
 	}

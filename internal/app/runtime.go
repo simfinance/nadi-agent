@@ -40,12 +40,6 @@ func (a *App) evaluateRuntimeGates(
 		return false, map[string]activation.GateDecision{}
 	}
 
-	verifier, err := activation.NewVerifier(a.config.ActivationPublicKeyPath, a.config.ActivationKeyID)
-	if err != nil {
-		a.logger.Error("Runtime Activation Gate could not initialize grant verifier; monitoring remains disabled", "error", err)
-		return false, map[string]activation.GateDecision{}
-	}
-
 	polledApplications := make(map[string]*control.Application, len(pollData.Applications))
 	for index := range pollData.Applications {
 		application := &pollData.Applications[index]
@@ -56,7 +50,7 @@ func (a *App) evaluateRuntimeGates(
 	decisions := make(map[string]activation.GateDecision, len(current.Applications))
 
 	for _, application := range current.Applications {
-		decision := verifier.Evaluate(
+		decision := (&activation.Verifier{}).Evaluate(
 			application,
 			polledApplications[application.ApplicationID],
 			current,

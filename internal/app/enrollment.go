@@ -29,16 +29,12 @@ func (a *App) Enroll(ctx context.Context, manifestPath string) error {
 			return errors.New("this Agent is already enrolled; refusing to create a second Enrollment request")
 		}
 
-		if strings.TrimSpace(a.config.EnrollmentToken) == "" {
-			return errors.New("NADI_ENROLLMENT_TOKEN is required for a new Enrollment request")
-		}
-
 		manifest, err := enrollment.ReadManifest(manifestPath)
 		if err != nil {
 			return err
 		}
 
-		body, requestID, err := enrollment.BuildRequest(agentState, a.config.EnrollmentToken, manifest)
+		body, requestID, err := enrollment.BuildRequest(agentState, "", manifest)
 		if err != nil {
 			return err
 		}

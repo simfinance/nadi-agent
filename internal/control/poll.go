@@ -18,11 +18,17 @@ const (
 )
 
 func (c *Client) Poll(ctx context.Context) (PollData, error) {
-	if strings.TrimSpace(c.Token) == "" {
-		return PollData{}, errors.New("agent bearer credential is not configured")
+	if strings.TrimSpace(c.AgentInstanceID) == "" {
+		return PollData{}, errors.New("agent_instance_id is not configured")
 	}
 
-	requestBody := bytes.NewBufferString("{}")
+	requestPayload, err := json.Marshal(struct {
+		AgentInstanceID string `json:"agent_instance_id"`
+	}{AgentInstanceID: c.AgentInstanceID})
+	if err != nil {
+		return PollData{}, fmt.Errorf("encode Control Poll identity: %w", err)
+	}
+	requestBody := bytes.NewReader(requestPayload)
 	pollURL := strings.TrimRight(c.BaseURL, "/") + PollPath
 	if strings.TrimSpace(c.PollURL) != "" {
 		pollURL = c.PollURL
@@ -44,7 +50,6 @@ func (c *Client) Poll(ctx context.Context) (PollData, error) {
 
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Authorization", "Bearer "+c.Token)
 
 	response, err := c.HTTP.Do(request)
 	if err != nil {

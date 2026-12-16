@@ -37,7 +37,7 @@ func Load() (Config, error) {
 		StateDir:                  envOrDefault("NADI_STATE_DIR", "/var/lib/nadi/state"),
 		ActivationPublicKeyPath:   envOrDefault("NADI_ACTIVATION_PUBLIC_KEY", "/etc/nadi/keys/activation-public.pem"),
 		ActivationKeyID:           envOrDefault("NADI_ACTIVATION_KEY_ID", "nadi-central-2026-01"),
-		LogTelemetryEnabled:       false,
+		LogTelemetryEnabled:       true,
 		SystemLogTelemetryEnabled: false,
 		NginxErrorLogPath:         strings.TrimSpace(os.Getenv("NADI_AGENT_NGINX_ERROR_LOG_PATH")),
 		HandoffSocketPath:         envOrDefault("NADI_AGENT_HANDOFF_SOCKET", "/run/nadi/credential-handoff.sock"),

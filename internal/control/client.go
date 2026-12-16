@@ -8,8 +8,9 @@ import (
 
 type Client struct {
 	BaseURL string
-	Token   string
-	PollURL string
+	Token           string
+	PollURL         string
+	AgentInstanceID string
 	HTTP    *http.Client
 }
 
@@ -46,4 +47,8 @@ func (c *Client) SetToken(token string) {
 
 func (c *Client) SetPollURL(pollURL string) {
 	c.PollURL = pollURL
+}
+
+func (c *Client) SetAgentInstanceID(instanceID string) {
+	c.AgentInstanceID = instanceID
 }

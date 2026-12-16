@@ -200,9 +200,9 @@ func (s *Sender) Send(ctx context.Context, agentID string, instanceID string, cr
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if strings.TrimSpace(agentID) == "" || strings.TrimSpace(instanceID) == "" || strings.TrimSpace(credential) == "" {
-		return nil, errors.New("Agent ID, Agent instance ID, and credential are required for telemetry delivery")
-	}
+	if strings.TrimSpace(agentID) == "" || strings.TrimSpace(instanceID) == "" {
+		return nil, errors.New("Agent ID and Agent instance ID are required for telemetry delivery")
+}
 	if !uuidPattern.MatchString(instanceID) {
 		return nil, errors.New("Agent instance ID must be a UUID")
 	}
@@ -260,7 +260,6 @@ func (s *Sender) Send(ctx context.Context, agentID string, instanceID string, cr
 		if err != nil {
 			return nil, fmt.Errorf("create telemetry request: %w", err)
 		}
-		request.Header.Set("Authorization", "Bearer "+credential)
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Accept", "application/json")
 		request.Header.Set("X-NADI-Agent-ID", agentID)

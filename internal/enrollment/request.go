@@ -55,10 +55,7 @@ func ReadManifest(path string) (Manifest, error) {
 }
 
 func BuildRequest(agentState state.State, token string, manifest Manifest) ([]byte, string, error) {
-	token = strings.TrimSpace(token)
-	if len(token) != 76 {
-		return nil, "", errors.New("NADI_ENROLLMENT_TOKEN must contain exactly 76 characters")
-	}
+	_ = token
 	if err := validateManifest(manifest); err != nil {
 		return nil, "", err
 	}
@@ -79,7 +76,6 @@ func BuildRequest(agentState state.State, token string, manifest Manifest) ([]by
 	// must not block an otherwise valid Agent enrollment.
 
 	request := EnrollmentRequest{
-		EnrollmentToken: token,
 		RequestID:       requestID,
 		Server: ServerInfo{
 			Hostname:     hostname,
