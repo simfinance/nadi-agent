@@ -92,22 +92,17 @@ func TestValidateActivationRequestRejectsBridgeCapabilityNames(t *testing.T) {
 	}
 }
 
-func TestValidateActivationRequestRejectsActiveWithoutAcknowledgement(t *testing.T) {
-	now := time.Now().UTC()
+func TestValidateActivationRequestAcceptsActiveCentralApproval(t *testing.T) {
 	request := Request{
-		ProtocolVersion:   1,
-		Operation:         "publish_activation_state",
-		ApplicationID:     "00000000-0000-4000-8000-000000000001",
-		ApplicationKey:    "stable-key",
 		ActivationState:   "active",
 		MonitoringEnabled: true,
 		Capabilities:      []string{"application_metrics"},
-		ObservedAt:        now.Format(time.RFC3339),
-		ValidUntil:        now.Add(time.Minute).Format(time.RFC3339),
+		ObservedAt:        "2026-11-23T10:00:00Z",
+		ValidUntil:        "2026-11-23T10:05:00Z",
 	}
 
-	if err := validateActivationRequest(request, now); err == nil {
-		t.Fatal("active assertion without accepted grant acknowledgement must be rejected")
+	if err := validateActivationRequest(request, time.Date(2026, 11, 23, 10, 1, 0, 0, time.UTC)); err != nil {
+		t.Fatalf("active Central approval should be accepted without grant acknowledgement: %v", err)
 	}
 }
 
