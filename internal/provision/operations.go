@@ -145,6 +145,8 @@ func validateProvisionOperationRequest(request ProvisionOperationRequest) error 
 			return errors.New("Agent artifact path must be absolute and canonical")
 		}
 		seenKeys := make(map[string]struct{}, len(request.Applications))
+		seenUIDs := make(map[int]struct{}, len(request.Applications))
+		seenGIDs := make(map[int]struct{}, len(request.Applications))
 		seenPaths := make([]string, 0, len(request.Applications))
 		for _, application := range request.Applications {
 			if application.ApplicationKey == "" || len(application.ApplicationKey) > 100 ||
@@ -154,6 +156,12 @@ func validateProvisionOperationRequest(request ProvisionOperationRequest) error 
 			}
 			if application.RuntimeUID < 1 || application.RuntimeGID < 1 {
 				return errors.New("application runtime UID and GID must be non-root positive integers")
+			}
+			if _, exists := seenUIDs[application.RuntimeUID]; exists {
+				return errors.New("application runtime UIDs must be distinct for per-application isolation")
+			}
+			if _, exists := seenGIDs[application.RuntimeGID]; exists {
+				return errors.New("application runtime GIDs must be distinct for per-application configuration isolation")
 			}
 			if _, exists := seenKeys[application.ApplicationKey]; exists {
 				return errors.New("application mappings contain duplicate application keys")
@@ -166,6 +174,8 @@ func validateProvisionOperationRequest(request ProvisionOperationRequest) error 
 				}
 			}
 			seenKeys[application.ApplicationKey] = struct{}{}
+			seenUIDs[application.RuntimeUID] = struct{}{}
+			seenGIDs[application.RuntimeGID] = struct{}{}
 			seenPaths = append(seenPaths, application.BasePath)
 		}
 	case "enroll_agent":

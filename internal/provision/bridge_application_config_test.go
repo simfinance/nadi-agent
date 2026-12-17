@@ -85,7 +85,7 @@ func TestBuildBridgeApplicationConfigurationsCreatesIsolatedFiles(t *testing.T) 
 	}
 }
 
-func TestBuildBridgeApplicationConfigurationsAllowsSharedRuntimeGID(t *testing.T) {
+func TestBuildBridgeApplicationConfigurationsRejectsSharedRuntimeGID(t *testing.T) {
 	config := handoffbroker.Config{
 		SchemaVersion: 1,
 		AgentUID:      900,
@@ -110,9 +110,8 @@ func TestBuildBridgeApplicationConfigurationsAllowsSharedRuntimeGID(t *testing.T
 		},
 	}
 
-	artifacts, err := BuildBridgeApplicationConfigurations(config, []string{"203.0.113.10"})
-	if err != nil || len(artifacts) != 2 {
-		t.Fatalf("shared PHP-FPM runtime GID must be supported: artifacts=%d err=%v", len(artifacts), err)
+	if _, err := BuildBridgeApplicationConfigurations(config, []string{"203.0.113.10"}); err == nil {
+		t.Fatal("shared PHP-FPM runtime GID must be rejected for per-application configuration isolation")
 	}
 }
 

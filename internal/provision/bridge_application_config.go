@@ -59,6 +59,7 @@ func BuildBridgeApplicationConfigurations(
 	}
 
 	artifacts := make([]bridgeApplicationConfigurationArtifact, 0, len(config.Applications))
+	seenGIDs := make(map[int]struct{}, len(config.Applications))
 
 	for _, application := range config.Applications {
 		if application.RuntimeGID < 1 {
@@ -70,6 +71,11 @@ func BuildBridgeApplicationConfigurations(
 			application.BasePath == string(os.PathSeparator) {
 			return nil, errors.New("Bridge application base path must be absolute and canonical")
 		}
+
+		if _, exists := seenGIDs[application.RuntimeGID]; exists {
+			return nil, errors.New("Bridge application runtime GIDs must be unique for per-application configuration isolation")
+		}
+		seenGIDs[application.RuntimeGID] = struct{}{}
 
 		configuration := bridgeApplicationConfiguration{
 			SchemaVersion:       1,
