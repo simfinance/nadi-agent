@@ -96,7 +96,7 @@ func TestEnrollRetryReusesExactPersistedRequest(t *testing.T) {
 		if string(body) != firstBody {
 			t.Errorf("retry did not reuse the exact Enrollment request body")
 		}
-		fmt.Fprintf(writer, `{"success":true,"message":"ok","data":{"server_id":"server-1","agent_id":"agent-1","agent_instance_id":"%s","agent_status":"registered","control":{"poll_url":"https://central.example.test/api/v1/nadi/agent/control/poll","poll_interval_seconds":30},"applications":[{"application_id":"app-1","application_key":"portal","application_name":"Portal","environment":"production","registration_id":"registration-1","registration_status":"pending","activation_status":"pending","monitoring_status":"dormant","endpoint":"https://portal.example.test/_nadi/v1",}]}}`, instanceID, time.Now().UTC().Add(90*24*time.Hour).Format(time.RFC3339))
+		fmt.Fprintf(writer, `{"success":true,"message":"ok","data":{"server_id":"server-1","agent_id":"agent-1","agent_instance_id":"%s","agent_status":"registered","control":{"poll_url":"https://central.example.test/api/v1/nadi/agent/control/poll","poll_interval_seconds":30},"applications":[{"application_id":"app-1","application_key":"portal","application_name":"Portal","environment":"production","registration_id":"registration-1","registration_status":"pending","activation_status":"pending","monitoring_status":"dormant","endpoint":"https://portal.example.test/_nadi/v1"}]}}`, instanceID)
 	}))
 	defer server.Close()
 
