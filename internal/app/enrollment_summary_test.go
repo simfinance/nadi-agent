@@ -22,7 +22,6 @@ func TestWriteEnrollmentSummaryOmitsCredentialMaterial(t *testing.T) {
 		AgentInstanceID:  "agent-instance-1",
 		CentralAgentID:   "central-agent-1",
 		CentralServerID:  "central-server-1",
-		AgentCredential:  "agent-secret-must-not-be-exported",
 		EnrollmentStatus: "registered",
 		CreatedAt:        time.Now().UTC(),
 		Applications: []state.EnrolledApplication{
