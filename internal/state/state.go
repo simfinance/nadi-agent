@@ -47,25 +47,25 @@ type CredentialRotation struct {
 }
 
 type State struct {
-	SchemaVersion             int                      `json:"schema_version"`
-	IntegritySignature        string                   `json:"integrity_signature"`
-	AgentInstanceID           string                   `json:"agent_instance_id"`
-	Hostname                  string                   `json:"hostname"`
-	MachineFingerprint        string                   `json:"machine_fingerprint"`
-	CentralAgentID            string                   `json:"central_agent_id,omitempty"`
-	CentralServerID           string                   `json:"central_server_id,omitempty"`
-	AgentCredential           string                   `json:"agent_credential,omitempty"`
-	AgentCredentialID         string                   `json:"agent_credential_id,omitempty"`
-	AgentCredentialKeyVersion int                      `json:"agent_credential_key_version,omitempty"`
-	CredentialRotation        *CredentialRotation      `json:"credential_rotation,omitempty"`
-	AgentCredentialExpiresAt  time.Time                `json:"agent_credential_expires_at,omitempty"`
-	ControlPollURL            string                   `json:"control_poll_url,omitempty"`
-	PollIntervalSeconds       int                      `json:"poll_interval_seconds,omitempty"`
-	Applications              []EnrolledApplication    `json:"applications,omitempty"`
-	PendingEnrollment         *PendingEnrollment       `json:"pending_enrollment,omitempty"`
-	EnrollmentStatus          string                   `json:"enrollment_status"`
-	CreatedAt                 time.Time                `json:"created_at"`
-	UpdatedAt                 time.Time                `json:"updated_at"`
+	SchemaVersion             int                   `json:"schema_version"`
+	IntegritySignature        string                `json:"integrity_signature"`
+	AgentInstanceID           string                `json:"agent_instance_id"`
+	Hostname                  string                `json:"hostname"`
+	MachineFingerprint        string                `json:"machine_fingerprint"`
+	CentralAgentID            string                `json:"central_agent_id,omitempty"`
+	CentralServerID           string                `json:"central_server_id,omitempty"`
+	AgentCredential           string                `json:"agent_credential,omitempty"`
+	AgentCredentialID         string                `json:"agent_credential_id,omitempty"`
+	AgentCredentialKeyVersion int                   `json:"agent_credential_key_version,omitempty"`
+	CredentialRotation        *CredentialRotation   `json:"credential_rotation,omitempty"`
+	AgentCredentialExpiresAt  time.Time             `json:"agent_credential_expires_at,omitempty"`
+	ControlPollURL            string                `json:"control_poll_url,omitempty"`
+	PollIntervalSeconds       int                   `json:"poll_interval_seconds,omitempty"`
+	Applications              []EnrolledApplication `json:"applications,omitempty"`
+	PendingEnrollment         *PendingEnrollment    `json:"pending_enrollment,omitempty"`
+	EnrollmentStatus          string                `json:"enrollment_status"`
+	CreatedAt                 time.Time             `json:"created_at"`
+	UpdatedAt                 time.Time             `json:"updated_at"`
 }
 
 type Store struct {

@@ -34,13 +34,13 @@ type ControlInfo struct {
 }
 
 type Application struct {
-	ApplicationID      string           `json:"application_id"`
-	Name               string           `json:"name"`
-	RegistrationStatus string           `json:"registration_status"`
-	ActivationStatus   string           `json:"activation_status"`
-	MonitoringStatus   string           `json:"monitoring_status"`
-	Endpoint           Endpoint         `json:"endpoint"`
-	MonitoringEnabled  bool             `json:"monitoring_enabled"`
+	ApplicationID      string   `json:"application_id"`
+	Name               string   `json:"name"`
+	RegistrationStatus string   `json:"registration_status"`
+	ActivationStatus   string   `json:"activation_status"`
+	MonitoringStatus   string   `json:"monitoring_status"`
+	Endpoint           Endpoint `json:"endpoint"`
+	MonitoringEnabled  bool     `json:"monitoring_enabled"`
 }
 
 type Endpoint struct {
