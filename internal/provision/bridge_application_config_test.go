@@ -72,10 +72,12 @@ func TestBuildBridgeApplicationConfigurationsCreatesIsolatedFiles(t *testing.T) 
 			configuration.ApplicationKey != application.ApplicationKey {
 			t.Fatalf("generated Bridge configuration has the wrong application identity: %+v", configuration)
 		}
-		if len(configuration.AllowedIPs) != 2 ||
-			configuration.AllowedIPs[0] != "2001:db8::1" ||
-			configuration.AllowedIPs[1] != "203.0.113.10" {
-			t.Fatalf("Central source IPs were not normalized and sorted: %+v", configuration.AllowedIPs)
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(artifacts[index].Content, &fields); err != nil {
+			t.Fatalf("decode generated Bridge fields: %v", err)
+		}
+		if _, exists := fields["allowed_ips"]; exists {
+			t.Fatal("Bridge application configuration must not include an IP allowlist")
 		}
 		if configuration.ActivationStateFile != application.ActivationStateFile {
 			t.Fatalf("generated Bridge configuration changed activation-state path: %+v", configuration)
@@ -83,7 +85,7 @@ func TestBuildBridgeApplicationConfigurationsCreatesIsolatedFiles(t *testing.T) 
 	}
 }
 
-func TestBuildBridgeApplicationConfigurationsRejectsSharedRuntimeGID(t *testing.T) {
+func TestBuildBridgeApplicationConfigurationsAllowsSharedRuntimeGID(t *testing.T) {
 	config := handoffbroker.Config{
 		SchemaVersion: 1,
 		AgentUID:      900,
@@ -108,8 +110,9 @@ func TestBuildBridgeApplicationConfigurationsRejectsSharedRuntimeGID(t *testing.
 		},
 	}
 
-	if _, err := BuildBridgeApplicationConfigurations(config, []string{"203.0.113.10"}); err == nil {
-		t.Fatal("shared PHP-FPM runtime GID must be rejected")
+	artifacts, err := BuildBridgeApplicationConfigurations(config, []string{"203.0.113.10"})
+	if err != nil || len(artifacts) != 2 {
+		t.Fatalf("shared PHP-FPM runtime GID must be supported: artifacts=%d err=%v", len(artifacts), err)
 	}
 }
 
@@ -299,7 +302,7 @@ func testBridgeApplicationConfiguration() handoffbroker.Config {
 	}
 }
 
-func TestBuildBridgeApplicationConfigurationsAllowsNoCentralSourceIPAllowlist(t *testing.T) {
+func TestBuildBridgeApplicationConfigurationsOmitsCentralSourceIPAllowlist(t *testing.T) {
 	config := handoffbroker.Config{
 		SchemaVersion: 1,
 		AgentUID:      900,
@@ -329,7 +332,11 @@ func TestBuildBridgeApplicationConfigurationsAllowsNoCentralSourceIPAllowlist(t 
 	if err := json.Unmarshal(configurations[0].Content, &configuration); err != nil {
 		t.Fatalf("decode application configuration: %v", err)
 	}
-	if len(configuration.AllowedIPs) != 0 {
-		t.Fatalf("expected application configuration without an IP allowlist, got %#v", configuration.AllowedIPs)
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(configurations[0].Content, &fields); err != nil {
+		t.Fatalf("decode application configuration fields: %v", err)
+	}
+	if _, exists := fields["allowed_ips"]; exists {
+		t.Fatal("application configuration must not include an IP allowlist")
 	}
 }

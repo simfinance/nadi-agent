@@ -822,7 +822,6 @@ func validateConfig(config Config) error {
 
 	seenIDs := make(map[string]struct{}, len(config.Applications))
 	seenKeys := make(map[string]struct{}, len(config.Applications))
-	seenUIDs := make(map[int]struct{}, len(config.Applications))
 	seenActivationPaths := make(map[string]struct{}, len(config.Applications))
 	seenBasePaths := make([]string, 0, len(config.Applications))
 
@@ -846,10 +845,6 @@ func validateConfig(config Config) error {
 		if mapping.RuntimeUID < 1 || mapping.RuntimeGID < 1 {
 			return errors.New("application runtime UID and GID must be positive")
 		}
-		if _, duplicate := seenUIDs[mapping.RuntimeUID]; duplicate {
-			return errors.New("application runtime UIDs must be distinct")
-		}
-		seenUIDs[mapping.RuntimeUID] = struct{}{}
 
 		if !filepath.IsAbs(mapping.BasePath) ||
 			!filepath.IsAbs(mapping.ActivationStateFile) {

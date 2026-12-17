@@ -30,7 +30,6 @@ type bridgeApplicationConfiguration struct {
 	Enabled             bool     `json:"enabled"`
 	ApplicationID       string   `json:"application_id"`
 	ApplicationKey      string   `json:"application_key"`
-	AllowedIPs          []string `json:"allowed_ips"`
 	ActivationStateFile string   `json:"activation_state_file"`
 }
 
@@ -59,17 +58,12 @@ func BuildBridgeApplicationConfigurations(
 		return nil, errors.New("Bridge configuration requires 1 to 20 registered applications")
 	}
 
-	seenGIDs := make(map[int]struct{}, len(config.Applications))
 	artifacts := make([]bridgeApplicationConfigurationArtifact, 0, len(config.Applications))
 
 	for _, application := range config.Applications {
 		if application.RuntimeGID < 1 {
 			return nil, errors.New("Bridge application runtime GID must be non-root")
 		}
-		if _, exists := seenGIDs[application.RuntimeGID]; exists {
-			return nil, errors.New("Bridge application runtime GIDs must be unique for configuration isolation")
-		}
-		seenGIDs[application.RuntimeGID] = struct{}{}
 
 		if !filepath.IsAbs(application.BasePath) ||
 			filepath.Clean(application.BasePath) != application.BasePath ||
@@ -82,7 +76,6 @@ func BuildBridgeApplicationConfigurations(
 			Enabled:             true,
 			ApplicationID:       application.ApplicationID,
 			ApplicationKey:      application.ApplicationKey,
-			AllowedIPs:          normalizedIPs,
 			ActivationStateFile: "/run/nadi/bridge-state/" + application.ApplicationID + ".json",
 		}
 

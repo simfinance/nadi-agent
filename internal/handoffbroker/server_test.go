@@ -250,7 +250,7 @@ func TestHandleConnectionRejectsUnexpectedPeerUID(t *testing.T) {
 	<-done
 }
 
-func TestValidateConfigRejectsDuplicateRuntimeUIDs(t *testing.T) {
+func TestValidateConfigAcceptsSharedRuntimeUID(t *testing.T) {
 	first := Mapping{
 		ApplicationID:       "00000000-0000-4000-8000-000000000001",
 		ApplicationKey:      "first-app",
