@@ -240,6 +240,7 @@ func TestRequiredCapabilityMatchesCentralV11StreamMatrix(t *testing.T) {
 		"application_metrics":       "application_metrics",
 		"application_http_requests": "application_metrics",
 		"application_http_errors":   "application_metrics",
+		"application_events":        "application_metrics",
 		"application_logs":          "application_logs",
 		"database_metrics":          "database_monitoring",
 		"database_connections":      "database_monitoring",
@@ -258,7 +259,6 @@ func TestRequiredCapabilityMatchesCentralV11StreamMatrix(t *testing.T) {
 
 	for _, stream := range []string{
 		"nginx_access_logs",
-		"application_events",
 		"nginx_http_requests",
 	} {
 		if _, found := RequiredCapability(stream); found {

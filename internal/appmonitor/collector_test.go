@@ -58,6 +58,8 @@ func TestCollectApplicationMetricsQueueAndScheduler(t *testing.T) {
 			writer.Write([]byte(`{"success":true,"data":{"application_name":"Portal","environment":"production","laravel_version":"12.0","php_version":"8.4"}}`))
 		case "/_nadi/v1/metrics":
 			writer.Write([]byte(`{"success":true,"data":{"status":"ok","runtime":{"memory_usage_bytes":1024}}}`))
+		case "/_nadi/v1/events":
+			writer.Write([]byte(`{"success":true,"data":{"status":"available","events":[],"dropped_total":0}}`))
 		case "/_nadi/v1/queue":
 			writer.Write([]byte(`{"success":true,"data":{"status":"ok","pending_jobs":3,"jobs_processed_total":10}}`))
 		case "/_nadi/v1/scheduler":
@@ -81,6 +83,9 @@ func TestCollectApplicationMetricsQueueAndScheduler(t *testing.T) {
 	if snapshot.Metrics.Status != StatusAvailable {
 		t.Fatalf("expected application metrics to be available, got %#v", snapshot.Metrics)
 	}
+	if snapshot.Events.Status != StatusAvailable {
+		t.Fatalf("expected application events to be available, got %#v", snapshot.Events)
+	}
 	if snapshot.Queue.Status != StatusAvailable || snapshot.Scheduler.Status != StatusAvailable {
 		t.Fatalf("expected queue and scheduler metrics to be available: %#v %#v", snapshot.Queue, snapshot.Scheduler)
 	}
@@ -101,6 +106,10 @@ func TestEndpointURLDoesNotDuplicateBridgePrefix(t *testing.T) {
 	}
 	if got != "https://app.example.test/_nadi/v1/health" {
 		t.Fatalf("unexpected endpoint URL: %s", got)
+	}
+	eventURL, err := endpointURL("https://app.example.test/_nadi/v1", "events")
+	if err != nil || eventURL != "https://app.example.test/_nadi/v1/events" {
+		t.Fatalf("unexpected events endpoint URL: %s err=%v", eventURL, err)
 	}
 }
 

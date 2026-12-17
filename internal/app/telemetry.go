@@ -143,7 +143,7 @@ func (a *App) deliverTelemetry(
 		decision := decisions[application.ApplicationID]
 		maximumRecordsPerSnapshot := 0
 		if hasCapability(decision.Capabilities, "application_metrics") {
-			maximumRecordsPerSnapshot++
+			maximumRecordsPerSnapshot += 101
 		}
 		if hasCapability(decision.Capabilities, appmonitor.CapabilityDatabaseMonitoring) {
 			maximumRecordsPerSnapshot += 2
@@ -217,6 +217,14 @@ func (a *App) deliverTelemetry(
 					return fmt.Errorf("build application HTTP telemetry for %s: %w", application.ApplicationID, err)
 				}
 				inputs = append(inputs, httpMetricInputs...)
+
+				if record.Payload.Events.Status == appmonitor.StatusAvailable && len(record.Payload.Events.Data) > 0 {
+					eventInputs, err := buildApplicationEventInputs(record, source)
+					if err != nil {
+						return fmt.Errorf("build application events for %s: %w", application.ApplicationID, err)
+					}
+					inputs = append(inputs, eventInputs...)
+				}
 			}
 
 			if hasCapability(decision.Capabilities, appmonitor.CapabilityDatabaseMonitoring) &&
@@ -379,6 +387,105 @@ func (a *App) deliverTelemetry(
 		"quarantine_status_counts", quarantineStatuses,
 	)
 	return nil
+}
+
+type bridgeApplicationEventsPayload struct {
+	Status       string `json:"status"`
+	Events       []struct {
+		Timestamp string `json:"timestamp"`
+		EventType string `json:"event_type"`
+		Severity  string `json:"severity"`
+	} `json:"events"`
+	DroppedTotal int `json:"dropped_total"`
+}
+
+func buildApplicationEventInputs(
+	record appspool.Record,
+	source telemetry.Source,
+) ([]telemetry.InputRecord, error) {
+	if len(record.Payload.Events.Data) == 0 {
+		return nil, nil
+	}
+
+	var payload bridgeApplicationEventsPayload
+	if err := json.Unmarshal(record.Payload.Events.Data, &payload); err != nil {
+		return nil, fmt.Errorf("decode Bridge application events: %w", err)
+	}
+	if payload.Status != "available" {
+		return nil, nil
+	}
+	if len(payload.Events) > 100 || payload.DroppedTotal < 0 || payload.DroppedTotal > 1000000000 {
+		return nil, errors.New("Bridge application events exceed bounded limits")
+	}
+
+	allowedEvents := map[string]struct{}{
+		"http_5xx_response":       {},
+		"application_exception":   {},
+		"queue_job_failed":        {},
+		"scheduled_task_failed":   {},
+		"outbound_http_failure":   {},
+		"telemetry_events_dropped": {},
+	}
+	applicationID := record.ApplicationID
+	inputs := make([]telemetry.InputRecord, 0, len(payload.Events)+1)
+
+	appendEvent := func(timestamp time.Time, eventType string, severity string, droppedTotal int) error {
+		if _, allowed := allowedEvents[eventType]; !allowed {
+			return fmt.Errorf("unsupported application event type %q", eventType)
+		}
+		if severity != "error" && severity != "warning" {
+			return fmt.Errorf("unsupported application event severity %q", severity)
+		}
+
+		contextFields := map[string]any{
+			"event_type": eventType,
+		}
+		if droppedTotal > 0 {
+			contextFields["dropped_total"] = droppedTotal
+		}
+
+		raw, err := json.Marshal(map[string]any{
+			"timestamp": timestamp.UTC(),
+			"level":     severity,
+			"channel":   "laravel_application_events",
+			"message":   "Laravel application event: " + eventType,
+			"context":   contextFields,
+		})
+		if err != nil {
+			return fmt.Errorf("encode application event: %w", err)
+		}
+		normalized, err := logtelemetry.NormalizeApplicationLog(raw)
+		if err != nil {
+			return fmt.Errorf("validate application event: %w", err)
+		}
+		inputs = append(inputs, telemetry.InputRecord{
+			Stream:        "application_events",
+			ObservedAt:    timestamp.UTC(),
+			CollectedAt:   record.Timestamp,
+			ApplicationID: &applicationID,
+			Data:          normalized,
+			Source:        source,
+		})
+		return nil
+	}
+
+	for index, event := range payload.Events {
+		timestamp, err := time.Parse(time.RFC3339Nano, event.Timestamp)
+		if err != nil || timestamp.IsZero() {
+			return nil, fmt.Errorf("Bridge application event %d has an invalid timestamp", index)
+		}
+		if err := appendEvent(timestamp, event.EventType, event.Severity, 0); err != nil {
+			return nil, fmt.Errorf("Bridge application event %d: %w", index, err)
+		}
+	}
+
+	if payload.DroppedTotal > 0 {
+		if err := appendEvent(record.Timestamp, "telemetry_events_dropped", "warning", payload.DroppedTotal); err != nil {
+			return nil, err
+		}
+	}
+
+	return inputs, nil
 }
 
 func buildApplicationHTTPMetricInputs(

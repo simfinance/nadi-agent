@@ -63,6 +63,7 @@ type Snapshot struct {
 	Health    EndpointResult `json:"health"`
 	Info      EndpointResult `json:"info"`
 	Metrics   EndpointResult `json:"metrics"`
+	Events    EndpointResult `json:"events"`
 	Database  EndpointResult `json:"database"`
 	Logs      EndpointResult `json:"logs"`
 	Queue     EndpointResult `json:"queue"`
@@ -105,6 +106,7 @@ func (c *Collector) Collect(
 		Health:    notEnabled(now),
 		Info:      notEnabled(now),
 		Metrics:   notEnabled(now),
+		Events:    notEnabled(now),
 		Database:  notEnabled(now),
 		Logs:      notEnabled(now),
 		Queue:     notEnabled(now),
@@ -124,6 +126,7 @@ func (c *Collector) Collect(
 			snapshot.Health = failure
 			snapshot.Info = failure
 			snapshot.Metrics = failure
+			snapshot.Events = failure
 		}
 		if hasCapability(capabilities, CapabilityDatabaseMonitoring) {
 			snapshot.Database = failure
@@ -144,6 +147,7 @@ func (c *Collector) Collect(
 		snapshot.Health = c.get(ctx, baseURL, "health", now)
 		snapshot.Info = c.get(ctx, baseURL, "info", now)
 		snapshot.Metrics = c.get(ctx, baseURL, "metrics", now)
+		snapshot.Events = c.get(ctx, baseURL, "events", now)
 	}
 	if hasCapability(capabilities, CapabilityDatabaseMonitoring) {
 		snapshot.Database = c.get(ctx, baseURL, "database", now)
@@ -275,7 +279,7 @@ func endpointURL(baseURL string, endpoint string) (string, error) {
 		return "", err
 	}
 	switch endpoint {
-	case "health", "info", "metrics", "database", "queue", "scheduler", "logs/application":
+	case "health", "info", "metrics", "events", "database", "queue", "scheduler", "logs/application":
 	default:
 		return "", errors.New("invalid Bridge endpoint")
 	}

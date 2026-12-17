@@ -39,6 +39,7 @@ var (
 		"application_metrics":       "application_metrics",
 		"application_http_requests": "application_metrics",
 		"application_http_errors":   "application_metrics",
+		"application_events":        "application_metrics",
 		"application_logs":          "application_logs",
 		"database_metrics":          "database_monitoring",
 		"database_connections":      "database_monitoring",
