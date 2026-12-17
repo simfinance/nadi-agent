@@ -28,7 +28,6 @@ type ActivationStateRequest struct {
 	ApplicationKey    string   `json:"application_key"`
 	ActivationState   string   `json:"activation_state"`
 	MonitoringEnabled bool     `json:"monitoring_enabled"`
-	GrantAcknowledged bool     `json:"grant_acknowledged"`
 	Capabilities      []string `json:"capabilities"`
 	ObservedAt        string   `json:"observed_at"`
 	ValidUntil        string   `json:"valid_until"`

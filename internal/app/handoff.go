@@ -59,7 +59,6 @@ func (a *App) publishBridgeHandoff(
 			ApplicationKey:    application.ApplicationKey,
 			ActivationState:   inactiveActivationState(polledApplications[application.ApplicationID], decision.Enabled),
 			MonitoringEnabled: false,
-			GrantAcknowledged: false,
 			Capabilities:      []string{},
 			ObservedAt:        observedAt.Format(time.RFC3339Nano),
 			ValidUntil:        observedAt.Add(5 * time.Minute).Format(time.RFC3339Nano),
@@ -68,7 +67,6 @@ func (a *App) publishBridgeHandoff(
 		if decision.Enabled {
 			assertion.ActivationState = "active"
 			assertion.MonitoringEnabled = true
-			assertion.GrantAcknowledged = true
 			assertion.Capabilities = append([]string(nil), decision.Capabilities...)
 		}
 

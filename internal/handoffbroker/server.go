@@ -23,7 +23,7 @@ const (
 	MaximumClockSkew         = 30 * time.Second
 )
 
-var allowedGrantCapabilities = map[string]struct{}{
+var allowedCapabilities = map[string]struct{}{
 	"server_metrics":       {},
 	"application_metrics":  {},
 	"database_monitoring":  {},
@@ -58,7 +58,6 @@ type Request struct {
 	Credential        string   `json:"credential,omitempty"`
 	ActivationState   string   `json:"activation_state,omitempty"`
 	MonitoringEnabled bool     `json:"monitoring_enabled,omitempty"`
-	GrantAcknowledged bool     `json:"grant_acknowledged,omitempty"`
 	Capabilities      []string `json:"capabilities,omitempty"`
 	ObservedAt        string   `json:"observed_at,omitempty"`
 	ValidUntil        string   `json:"valid_until,omitempty"`
@@ -335,7 +334,6 @@ func (s *Server) process(request Request) Response {
 			ApplicationKey    string   `json:"application_key"`
 			ActivationState   string   `json:"activation_state"`
 			MonitoringEnabled bool     `json:"monitoring_enabled"`
-			GrantAcknowledged bool     `json:"grant_acknowledged"`
 			Capabilities      []string `json:"capabilities"`
 			ObservedAt        string   `json:"observed_at"`
 			ValidUntil        string   `json:"valid_until"`
@@ -345,7 +343,6 @@ func (s *Server) process(request Request) Response {
 			ApplicationKey:    request.ApplicationKey,
 			ActivationState:   request.ActivationState,
 			MonitoringEnabled: request.MonitoringEnabled,
-			GrantAcknowledged: request.GrantAcknowledged,
 			Capabilities:      request.Capabilities,
 			ObservedAt:        request.ObservedAt,
 			ValidUntil:        request.ValidUntil,
@@ -476,11 +473,9 @@ func validateActivationRequest(request Request, now time.Time) error {
 	}
 
 	if request.ActivationState == "active" {
-		if !request.MonitoringEnabled || !request.GrantAcknowledged || len(request.Capabilities) == 0 {
-			return errors.New("active assertion requires monitoring, acknowledgement, and capabilities")
+			return errors.New("active assertion requires monitoring and capabilities")
 		}
-	} else if request.MonitoringEnabled || request.GrantAcknowledged || len(request.Capabilities) != 0 {
-		return errors.New("inactive assertion must not grant monitoring capabilities")
+		return errors.New("inactive assertion must not enable monitoring capabilities")
 	}
 
 	if request.Capabilities == nil {
@@ -489,11 +484,11 @@ func validateActivationRequest(request Request, now time.Time) error {
 
 	seen := make(map[string]struct{}, len(request.Capabilities))
 	for _, capability := range request.Capabilities {
-		if _, allowed := allowedGrantCapabilities[capability]; !allowed {
-			return errors.New("unknown Central grant capability")
+		if _, allowed := allowedCapabilities[capability]; !allowed {
+			return errors.New("unknown monitoring capability")
 		}
 		if _, duplicate := seen[capability]; duplicate {
-			return errors.New("duplicate Central grant capability")
+			return errors.New("duplicate monitoring capability")
 		}
 		seen[capability] = struct{}{}
 	}
