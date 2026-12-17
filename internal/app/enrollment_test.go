@@ -59,8 +59,8 @@ func TestEnrollPersistsCentralRegistrationWithoutCredentials(t *testing.T) {
 	if current.CentralAgentID != "agent-1" {
 		t.Fatalf("unexpected Central Agent ID: %#v", current)
 	}
-	if len(current.Applications) != 1 || current.Applications[0].ApplicationCredential != "" {
-		t.Fatalf("unexpected application credentials: %#v", current.Applications)
+	if len(current.Applications) != 1 || current.Applications[0].ApplicationKey != "portal" {
+		t.Fatalf("unexpected enrolled applications: %#v", current.Applications)
 	}
 	if current.PendingEnrollment != nil {
 		t.Fatal("pending Enrollment was not cleared after success")

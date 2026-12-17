@@ -72,13 +72,8 @@ func TestBuildBrokerArtifactsReconcilesEveryApplication(t *testing.T) {
 		t.Fatal("broker mapping must not contain credential material or destinations")
 	}
 
-	if !strings.Contains(dropIn, "ReadWritePaths=/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001\n") ||
-		!strings.Contains(dropIn, "ReadWritePaths=/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000002\n") {
-		t.Fatalf("systemd drop-in does not contain both exact application directories: %s", dropIn)
-	}
-
-	if strings.Contains(dropIn, "ReadWritePaths=/var/lib/nadi-bridge\n") {
-		t.Fatal("systemd drop-in must not grant access to the entire Bridge data root")
+	if !strings.Contains(dropIn, "ReadWritePaths=/run/nadi/bridge-state\n") {
+		t.Fatalf("systemd drop-in does not contain the Bridge activation-state directory: %s", dropIn)
 	}
 }
 

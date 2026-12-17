@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func TestCollectUsesOnlyGrantedCapabilities(t *testing.T) {
+func TestCollectUsesOnlyApprovedCapabilities(t *testing.T) {
 	calls := make([]string, 0)
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		calls = append(calls, request.URL.Path)
@@ -33,7 +33,6 @@ func TestCollectUsesOnlyGrantedCapabilities(t *testing.T) {
 	snapshot := collector.Collect(
 		context.Background(),
 		server.URL+"/_nadi/v1",
-		"app-secret",
 		[]string{CapabilityDatabaseMonitoring},
 		now,
 	)
@@ -73,7 +72,6 @@ func TestCollectApplicationMetricsQueueAndScheduler(t *testing.T) {
 	snapshot := collector.Collect(
 		context.Background(),
 		server.URL,
-		"app-secret",
 		[]string{CapabilityApplicationMetrics, CapabilityQueueMonitoring, CapabilitySchedulerMonitoring},
 		time.Now().UTC(),
 	)
@@ -139,7 +137,6 @@ func TestCollectDoesNotFollowRedirects(t *testing.T) {
 	snapshot := collector.Collect(
 		context.Background(),
 		source.URL,
-		"app-secret",
 		[]string{CapabilityApplicationMetrics},
 		time.Now().UTC(),
 	)
@@ -210,7 +207,6 @@ func TestCollectMarksApplicationLogsUnsupportedOnBridge501(t *testing.T) {
 	snapshot := collector.Collect(
 		context.Background(),
 		server.URL+"/_nadi/v1",
-		"app-credential",
 		[]string{CapabilityApplicationLogs},
 		time.Now(),
 	)
