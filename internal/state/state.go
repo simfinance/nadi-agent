@@ -22,27 +22,6 @@ type PendingEnrollment struct {
 	Body      string `json:"body"`
 }
 
-type StoredActivationGrant struct {
-	GrantID       string          `json:"grant_id"`
-	GrantVersion  int             `json:"grant_version"`
-	KeyID         string          `json:"key_id"`
-	ApplicationID string          `json:"application_id"`
-	Payload       json.RawMessage `json:"payload"`
-	Signature     string          `json:"signature"`
-	ExpiresAt     time.Time       `json:"expires_at"`
-	ValidatedAt   time.Time       `json:"validated_at"`
-	Acknowledged  bool            `json:"acknowledged"`
-}
-
-type PendingAcknowledgement struct {
-	GrantID       string  `json:"grant_id"`
-	ApplicationID string  `json:"application_id"`
-	RequestID     string  `json:"request_id"`
-	Result        string  `json:"result"`
-	ErrorCode     *string `json:"error_code"`
-	Message       *string `json:"message"`
-}
-
 type EnrolledApplication struct {
 	ApplicationID             string `json:"application_id"`
 	ApplicationKey            string `json:"application_key"`
@@ -83,8 +62,6 @@ type State struct {
 	ControlPollURL            string                   `json:"control_poll_url,omitempty"`
 	PollIntervalSeconds       int                      `json:"poll_interval_seconds,omitempty"`
 	Applications              []EnrolledApplication    `json:"applications,omitempty"`
-	ActivationGrants          []StoredActivationGrant  `json:"activation_grants,omitempty"`
-	PendingAcknowledgements   []PendingAcknowledgement `json:"pending_acknowledgements,omitempty"`
 	PendingEnrollment         *PendingEnrollment       `json:"pending_enrollment,omitempty"`
 	EnrollmentStatus          string                   `json:"enrollment_status"`
 	CreatedAt                 time.Time                `json:"created_at"`

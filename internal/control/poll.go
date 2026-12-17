@@ -104,18 +104,6 @@ func ValidatePollData(data PollData) error {
 			return fmt.Errorf("Control Poll application at index %d has an empty application_id", index)
 		}
 
-		if application.ActivationGrant == nil {
-			continue
-		}
-
-		grant := application.ActivationGrant
-		if grant.GrantID == "" || grant.GrantVersion < 1 || grant.KeyID == "" || grant.Signature == "" {
-			return fmt.Errorf("Control Poll application %q contains an incomplete activation grant", application.ApplicationID)
-		}
-
-		if len(grant.Payload) == 0 || !json.Valid(grant.Payload) {
-			return fmt.Errorf("Control Poll application %q contains an invalid activation grant payload", application.ApplicationID)
-		}
 	}
 
 	return nil

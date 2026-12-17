@@ -50,11 +50,9 @@ func (a *App) evaluateRuntimeGates(
 	decisions := make(map[string]activation.GateDecision, len(current.Applications))
 
 	for _, application := range current.Applications {
-		decision := (&activation.Verifier{}).Evaluate(
+		decision := (&activation.Gate{}).Evaluate(
 			application,
 			polledApplications[application.ApplicationID],
-			current,
-			now,
 		)
 
 		decisions[application.ApplicationID] = decision
@@ -70,7 +68,7 @@ func (a *App) evaluateRuntimeGates(
 		a.logger.Info(
 			"Runtime Activation Gate open",
 			"application_id", application.ApplicationID,
-			"grant_id", decision.GrantID,
+			"approval_marker", decision.GrantID,
 			"capabilities", decision.Capabilities,
 		)
 

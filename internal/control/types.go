@@ -41,7 +41,6 @@ type Application struct {
 	MonitoringStatus   string           `json:"monitoring_status"`
 	Endpoint           Endpoint         `json:"endpoint"`
 	MonitoringEnabled  bool             `json:"monitoring_enabled"`
-	ActivationGrant    *ActivationGrant `json:"activation_grant"`
 }
 
 type Endpoint struct {
@@ -73,15 +72,6 @@ func (e *Endpoint) UnmarshalJSON(data []byte) error {
 
 	*e = Endpoint(decoded)
 	return nil
-}
-
-type ActivationGrant struct {
-	GrantID      string          `json:"grant_id"`
-	GrantVersion int             `json:"grant_version"`
-	KeyID        string          `json:"key_id"`
-	Payload      json.RawMessage `json:"payload"`
-	Signature    string          `json:"signature"`
-	ExpiresAt    string          `json:"expires_at"`
 }
 
 type Command struct {

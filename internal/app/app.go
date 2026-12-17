@@ -164,12 +164,6 @@ func (a *App) runControlPoll(ctx context.Context, store *state.Store, agentState
 			backoff = time.Second
 		}
 
-		if loadErr == nil && len(currentState.PendingAcknowledgements) > 0 {
-			if err := a.flushPendingAcknowledgements(ctx, store, &currentState); err != nil {
-				a.logger.Warn("Pending Activation Grant acknowledgement retry failed", "error", err)
-			}
-		}
-
 		pollImmediately := false
 		pollData, err := a.controlHTTP.Poll(ctx)
 		if err != nil {
@@ -212,14 +206,10 @@ func (a *App) runControlPoll(ctx context.Context, store *state.Store, agentState
 
 		currentState, loadErr = store.Load()
 		if loadErr != nil {
-			a.logger.Error("Unable to reload local state before Activation Grant processing", "error", loadErr)
+			a.logger.Error("Unable to reload local state before Control Poll synchronization", "error", loadErr)
 		} else if err := persistApplicationControlState(store, &currentState, pollData); err != nil {
 			a.logger.Error("Unable to persist Central application control state; monitoring remains disabled", "error", err)
 		} else {
-			if err := a.processActivationGrants(ctx, store, currentState, pollData); err != nil {
-				a.logger.Error("Activation Grant processing failed; monitoring remains disabled", "error", err)
-			}
-
 			latestState, stateErr := store.Load()
 			if stateErr != nil {
 				a.logger.Error("Unable to reload local state for Runtime Activation Gate; monitoring remains disabled", "error", stateErr)
