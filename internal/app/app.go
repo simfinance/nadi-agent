@@ -146,23 +146,6 @@ func (a *App) runControlPoll(ctx context.Context, store *state.Store, agentState
 			break
 		}
 
-		currentState, loadErr := store.Load()
-		if loadErr == nil && currentState.CredentialRotation != nil {
-			if err := a.resumeCredentialRotation(ctx, store, &currentState); err != nil {
-				delay := jitter(backoff)
-				a.logger.Warn("Credential rotation ACK remains pending; Control Poll is paused", "error", err, "retry_in_seconds", int(delay.Seconds()))
-				if !wait(ctx, delay) {
-					break
-				}
-				backoff *= 2
-				if backoff > maximumBackoff {
-					backoff = maximumBackoff
-				}
-				continue
-			}
-			backoff = time.Second
-		}
-
 		pollImmediately := false
 		pollData, err := a.controlHTTP.Poll(ctx)
 		if err != nil {
