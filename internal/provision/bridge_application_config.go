@@ -111,7 +111,11 @@ func BuildBridgeApplicationConfigurations(
 }
 
 func normalizeCentralSourceIPs(addresses []string) ([]string, error) {
-	if len(addresses) < 1 || len(addresses) > maximumCentralSourceIPs {
+	if len(addresses) == 0 {
+		return []string{}, nil
+	}
+
+	if len(addresses) > maximumCentralSourceIPs {
 		return nil, errors.New("one to sixteen infrastructure-verified Central source IP addresses are required")
 	}
 
