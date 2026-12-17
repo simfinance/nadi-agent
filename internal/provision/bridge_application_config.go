@@ -49,7 +49,7 @@ func BuildBridgeApplicationConfigurations(
 		return nil, fmt.Errorf("validate Bridge application mapping: %w", err)
 	}
 
-	normalizedIPs, err := normalizeCentralSourceIPs(centralSourceIPs)
+	_, err := normalizeCentralSourceIPs(centralSourceIPs)
 	if err != nil {
 		return nil, err
 	}
