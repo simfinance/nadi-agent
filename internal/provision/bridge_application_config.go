@@ -28,9 +28,9 @@ const (
 type bridgeApplicationConfiguration struct {
 	SchemaVersion       int    `json:"schema_version"`
 	Enabled             bool   `json:"enabled"`
-	ApplicationID       string   `json:"application_id"`
-	ApplicationKey      string   `json:"application_key"`
-	ActivationStateFile string   `json:"activation_state_file"`
+	ApplicationID       string `json:"application_id"`
+	ApplicationKey      string `json:"application_key"`
+	ActivationStateFile string `json:"activation_state_file"`
 }
 
 type bridgeApplicationConfigurationArtifact struct {
