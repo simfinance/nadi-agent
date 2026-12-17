@@ -87,7 +87,7 @@ func TestDeliverTelemetryPurgesPendingBatchWhenApprovalChanges(t *testing.T) {
 		telemetrySpool:   serverSpool,
 		applicationSpool: applicationSpool,
 		telemetrySender:  sender,
-		controlHTTP: &control.Client{},
+		controlHTTP:      &control.Client{},
 	}
 	agentState := state.State{
 		CentralAgentID:  "central-agent-1",
@@ -439,7 +439,7 @@ func newTelemetryDeliveryTestAgent(
 		telemetrySpool:   serverSpool,
 		applicationSpool: applicationSpool,
 		telemetrySender:  sender,
-		controlHTTP: &control.Client{},
+		controlHTTP:      &control.Client{},
 	}
 
 	agentState := state.State{
