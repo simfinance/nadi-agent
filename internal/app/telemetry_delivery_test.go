@@ -27,7 +27,7 @@ const (
 	telemetryTestInstanceID    = "22222222-2222-4222-8222-222222222222"
 )
 
-func TestDeliverTelemetryPurgesPendingBatchWhenActivationGrantChanges(t *testing.T) {
+func TestDeliverTelemetryPurgesPendingBatchWhenApprovalChanges(t *testing.T) {
 	var cancel context.CancelFunc
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if cancel != nil {
@@ -64,7 +64,7 @@ func TestDeliverTelemetryPurgesPendingBatchWhenActivationGrantChanges(t *testing
 			Source: telemetry.Source{
 				Kind:          "application",
 				ApplicationID: applicationID,
-				ApprovalID:       "approval-old",
+				ApprovalID:    "approval-old",
 				EventID:       "event-old-grant",
 			},
 		}},
@@ -87,9 +87,7 @@ func TestDeliverTelemetryPurgesPendingBatchWhenActivationGrantChanges(t *testing
 		telemetrySpool:   serverSpool,
 		applicationSpool: applicationSpool,
 		telemetrySender:  sender,
-		controlHTTP: &control.Client{
-			
-		},
+		controlHTTP: &control.Client{},
 	}
 	agentState := state.State{
 		CentralAgentID:  "central-agent-1",
@@ -102,7 +100,7 @@ func TestDeliverTelemetryPurgesPendingBatchWhenActivationGrantChanges(t *testing
 	}
 	decisions := map[string]activation.GateDecision{
 		applicationID: {
-			Enabled: true,
+			Enabled:    true,
 			ApprovalID: "approval-current",
 			Capabilities: []string{
 				appmonitor.CapabilityApplicationMetrics,
@@ -119,7 +117,7 @@ func TestDeliverTelemetryPurgesPendingBatchWhenActivationGrantChanges(t *testing
 		t.Fatalf("inspect pending telemetry after approval change: %v", err)
 	}
 	if hasPending {
-		t.Fatal("pending telemetry from the previous Activation Grant was not purged")
+		t.Fatal("pending telemetry from the previous Central approval was not purged")
 	}
 	if _, err := os.Stat(filepath.Join(directory, "delivery", "quarantine.ndjson")); !os.IsNotExist(err) {
 		t.Fatalf("previous-approval telemetry was retained in quarantine: %v", err)
@@ -441,9 +439,7 @@ func newTelemetryDeliveryTestAgent(
 		telemetrySpool:   serverSpool,
 		applicationSpool: applicationSpool,
 		telemetrySender:  sender,
-		controlHTTP: &control.Client{
-			
-		},
+		controlHTTP: &control.Client{},
 	}
 
 	agentState := state.State{
@@ -457,7 +453,7 @@ func newTelemetryDeliveryTestAgent(
 	}
 	decisions := map[string]activation.GateDecision{
 		telemetryTestApplicationID: {
-			Enabled: true,
+			Enabled:    true,
 			ApprovalID: "approval-current",
 			Capabilities: []string{
 				"server_metrics",

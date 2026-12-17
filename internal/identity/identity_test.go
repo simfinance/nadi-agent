@@ -98,11 +98,17 @@ func TestEnsureRejectsMissingStateWhenInstallMarkerRemains(t *testing.T) {
 		t.Fatalf("remove existing installation state: %v", err)
 	}
 
-	if _, err := state.Open(directory); err == nil {
+	reopened, err := state.Open(directory)
+	if err != nil {
+		t.Fatalf("reopen existing installation: %v", err)
+	}
+	defer reopened.Close()
+
+	if _, err := Ensure(reopened); err == nil {
 		t.Fatal("existing installation marker must prevent identity state regeneration")
 	}
 
 	if _, err := os.Stat(statePath); !os.IsNotExist(err) {
-		t.Fatalf("Open must not regenerate the missing state file; stat error = %v", err)
+		t.Fatalf("Ensure must not regenerate the missing state file; stat error = %v", err)
 	}
 }
