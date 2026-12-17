@@ -198,7 +198,7 @@ func IsServerStream(stream string) bool {
 	return found
 }
 
-func (s *Sender) Send(ctx context.Context, agentID string, instanceID string, credential string, inputs []InputRecord) ([]Source, error) {
+func (s *Sender) Send(ctx context.Context, agentID string, instanceID string, inputs []InputRecord) ([]Source, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

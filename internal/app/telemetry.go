@@ -322,7 +322,6 @@ func (a *App) deliverTelemetry(
 		ctx,
 		agentState.CentralAgentID,
 		agentState.AgentInstanceID,
-		"",
 		inputs,
 	)
 	if err != nil {

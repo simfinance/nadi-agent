@@ -64,7 +64,7 @@ func TestSendPersistsBatchUntilLocalAcknowledgementCompletes(t *testing.T) {
 		},
 	}}
 
-	acknowledged, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", inputs)
+	acknowledged, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", inputs)
 	if err != nil {
 		t.Fatalf("send batch: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestSendPersistsBatchUntilLocalAcknowledgementCompletes(t *testing.T) {
 		t.Fatalf("pending batch removed before local spool acknowledgement: %v", err)
 	}
 
-	_, err = sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", nil)
+	_, err = sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", nil)
 	if err != nil {
 		t.Fatalf("replay pending batch: %v", err)
 	}
@@ -362,7 +362,7 @@ func TestSendQuarantinesPermanentCentralStatuses(t *testing.T) {
 			sender.client = server.Client()
 
 			applicationID := "11111111-1111-4111-8111-111111111111"
-			sources, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", []InputRecord{{
+			sources, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", []InputRecord{{
 				Stream:        "application_metrics",
 				ApplicationID: &applicationID,
 				Data:          json.RawMessage(`{}`),
@@ -457,7 +457,7 @@ func TestSendSplits413AndPreservesRecordIdentityAcrossRestart(t *testing.T) {
 		t.Fatalf("persist original batch: %v", err)
 	}
 
-	sources, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", nil)
+	sources, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", nil)
 	if err != nil {
 		t.Fatalf("handle HTTP 413: %v", err)
 	}
@@ -479,7 +479,7 @@ func TestSendSplits413AndPreservesRecordIdentityAcrossRestart(t *testing.T) {
 	}
 	afterRestart.client = server.Client()
 
-	firstSources, err := afterRestart.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", nil)
+	firstSources, err := afterRestart.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", nil)
 	if err != nil {
 		t.Fatalf("send first split child: %v", err)
 	}
@@ -490,7 +490,7 @@ func TestSendSplits413AndPreservesRecordIdentityAcrossRestart(t *testing.T) {
 		t.Fatalf("advance split queue: %v", err)
 	}
 
-	secondSources, err := afterRestart.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", nil)
+	secondSources, err := afterRestart.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", nil)
 	if err != nil {
 		t.Fatalf("send second split child: %v", err)
 	}
@@ -593,7 +593,7 @@ func TestSendRetries429AndHonorsRetryAfter(t *testing.T) {
 	sender.client = server.Client()
 
 	applicationID := "11111111-1111-4111-8111-111111111111"
-	sources, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", []InputRecord{{
+	sources, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", []InputRecord{{
 		Stream:        "application_metrics",
 		ApplicationID: &applicationID,
 		Data:          json.RawMessage(`{}`),
@@ -627,7 +627,7 @@ func TestSendBounds503RetriesAndRetainsPendingBatch(t *testing.T) {
 	sender.client = server.Client()
 
 	applicationID := "11111111-1111-4111-8111-111111111111"
-	_, err = sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", []InputRecord{{
+	_, err = sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", []InputRecord{{
 		Stream:        "application_metrics",
 		ApplicationID: &applicationID,
 		Data:          json.RawMessage(`{}`),
@@ -666,7 +666,7 @@ func TestSendQuarantinesSingleOversizedRecordWithoutRetry(t *testing.T) {
 
 	applicationID := "11111111-1111-4111-8111-111111111111"
 	data := json.RawMessage(`{"message":"` + strings.Repeat("x", MaximumRecordBytes) + `"}`)
-	sources, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", []InputRecord{{
+	sources, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", []InputRecord{{
 		Stream:        "application_logs",
 		ApplicationID: &applicationID,
 		Data:          data,
@@ -739,10 +739,10 @@ func TestSplitDoesNotAcknowledgeSharedSpoolEventBeforeAllChildBatches(t *testing
 		},
 	}
 
-	if _, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", inputs); err != nil {
+	if _, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", inputs); err != nil {
 		t.Fatalf("split original batch: %v", err)
 	}
-	firstAcknowledgement, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", nil)
+	firstAcknowledgement, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", nil)
 	if err != nil {
 		t.Fatalf("send first split child: %v", err)
 	}
@@ -760,7 +760,7 @@ func TestSplitDoesNotAcknowledgeSharedSpoolEventBeforeAllChildBatches(t *testing
 		t.Fatalf("expected only the still-pending database stream to remain: %#v", pendingSources)
 	}
 
-	finalAcknowledgement, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", nil)
+	finalAcknowledgement, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", nil)
 	if err != nil {
 		t.Fatalf("send final split child: %v", err)
 	}
@@ -809,7 +809,7 @@ func TestDiscardPendingQuarantinesEverySplitChildDurably(t *testing.T) {
 		},
 	}
 
-	if _, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", inputs); err != nil {
+	if _, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", inputs); err != nil {
 		t.Fatalf("split batch before discard: %v", err)
 	}
 	if err := sender.DiscardPending(); err != nil {
@@ -936,7 +936,7 @@ func TestSendRetainsPendingBatchWhenCentralACKIsInvalid(t *testing.T) {
 	sender.client = server.Client()
 
 	applicationID := "11111111-1111-4111-8111-111111111111"
-	sources, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", "credential", []InputRecord{{
+	sources, err := sender.Send(context.Background(), "agent-1", "22222222-2222-4222-8222-222222222222", []InputRecord{{
 		Stream:        "application_metrics",
 		ApplicationID: &applicationID,
 		Data:          json.RawMessage(`{}`),
@@ -1056,7 +1056,7 @@ func TestSenderConcurrentPendingInspectionAndCompletionIsRaceSafe(t *testing.T) 
 		wait.Add(2)
 		go func() {
 			defer wait.Done()
-			_, sendErr := sender.Send(context.Background(), "agent-1", instanceID, "credential", []InputRecord{input})
+			_, sendErr := sender.Send(context.Background(), "agent-1", instanceID, []InputRecord{input})
 			if sendErr != nil {
 				errorsFound <- sendErr
 			}
