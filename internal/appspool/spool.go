@@ -60,15 +60,15 @@ func (s *Store) Append(serverID string, agentID string, applicationID string, sn
 	return s.append(serverID, agentID, applicationID, "", snapshot)
 }
 
-func (s *Store) AppendForApproval(serverID string, agentID string, applicationID string, grantID string, snapshot appmonitor.Snapshot) (Record, error) {
-	if strings.TrimSpace(grantID) == "" {
+func (s *Store) AppendForApproval(serverID string, agentID string, applicationID string, approvalID string, snapshot appmonitor.Snapshot) (Record, error) {
+	if strings.TrimSpace(approvalID) == "" {
 		return Record{}, errors.New("approval_id is required for application telemetry")
 	}
 
-	return s.append(serverID, agentID, applicationID, grantID, snapshot)
+	return s.append(serverID, agentID, applicationID, approvalID, snapshot)
 }
 
-func (s *Store) append(serverID string, agentID string, applicationID string, grantID string, snapshot appmonitor.Snapshot) (Record, error) {
+func (s *Store) append(serverID string, agentID string, applicationID string, approvalID string, snapshot appmonitor.Snapshot) (Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -85,7 +85,7 @@ func (s *Store) append(serverID string, agentID string, applicationID string, gr
 		ServerID:      serverID,
 		AgentID:       agentID,
 		ApplicationID: applicationID,
-		ApprovalID:    grantID,
+		ApprovalID:    approvalID,
 		Timestamp:     snapshot.Timestamp.UTC(),
 		Payload:       snapshot,
 	}
@@ -276,11 +276,11 @@ func (s *Store) Clear(applicationID string) error {
 	return nil
 }
 
-func (s *Store) ClearUnlessApproval(applicationID string, grantID string) (bool, error) {
+func (s *Store) ClearUnlessApproval(applicationID string, approvalID string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if strings.TrimSpace(applicationID) == "" || strings.TrimSpace(grantID) == "" {
+	if strings.TrimSpace(applicationID) == "" || strings.TrimSpace(approvalID) == "" {
 		return false, errors.New("application_id and approval_id are required")
 	}
 
@@ -306,7 +306,7 @@ func (s *Store) ClearUnlessApproval(applicationID string, grantID string) (bool,
 			_ = file.Close()
 			return false, errors.New("application spool identity mismatch during approval marker validation")
 		}
-		if record.ApprovalID != grantID {
+		if record.ApprovalID != approvalID {
 			mismatch = true
 			break
 		}

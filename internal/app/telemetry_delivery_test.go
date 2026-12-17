@@ -64,7 +64,7 @@ func TestDeliverTelemetryPurgesPendingBatchWhenActivationGrantChanges(t *testing
 			Source: telemetry.Source{
 				Kind:          "application",
 				ApplicationID: applicationID,
-				GrantID:       "grant-old",
+				ApprovalID:       "approval-old",
 				EventID:       "event-old-grant",
 			},
 		}},
@@ -88,7 +88,7 @@ func TestDeliverTelemetryPurgesPendingBatchWhenActivationGrantChanges(t *testing
 		applicationSpool: applicationSpool,
 		telemetrySender:  sender,
 		controlHTTP: &control.Client{
-			Token: "test-agent-credential",
+			
 		},
 	}
 	agentState := state.State{
@@ -103,7 +103,7 @@ func TestDeliverTelemetryPurgesPendingBatchWhenActivationGrantChanges(t *testing
 	decisions := map[string]activation.GateDecision{
 		applicationID: {
 			Enabled: true,
-			GrantID: "grant-current",
+			ApprovalID: "approval-current",
 			Capabilities: []string{
 				appmonitor.CapabilityApplicationMetrics,
 			},
@@ -111,18 +111,18 @@ func TestDeliverTelemetryPurgesPendingBatchWhenActivationGrantChanges(t *testing
 	}
 
 	if err := agent.deliverTelemetry(context.Background(), agentState, false, decisions); err != nil {
-		t.Fatalf("deliver telemetry after grant change: %v", err)
+		t.Fatalf("deliver telemetry after approval change: %v", err)
 	}
 
 	_, hasPending, err := sender.PendingSources()
 	if err != nil {
-		t.Fatalf("inspect pending telemetry after grant change: %v", err)
+		t.Fatalf("inspect pending telemetry after approval change: %v", err)
 	}
 	if hasPending {
 		t.Fatal("pending telemetry from the previous Activation Grant was not purged")
 	}
 	if _, err := os.Stat(filepath.Join(directory, "delivery", "quarantine.ndjson")); !os.IsNotExist(err) {
-		t.Fatalf("previous-grant telemetry was retained in quarantine: %v", err)
+		t.Fatalf("previous-approval telemetry was retained in quarantine: %v", err)
 	}
 }
 
@@ -400,7 +400,7 @@ func newTelemetryDeliveryTestAgent(
 	}); err != nil {
 		t.Fatalf("append server source record: %v", err)
 	}
-	if _, err := applicationSpool.AppendForGrant("server-1", "central-agent-1", telemetryTestApplicationID, "grant-current", appmonitor.Snapshot{
+	if _, err := applicationSpool.AppendForApproval("server-1", "central-agent-1", telemetryTestApplicationID, "approval-current", appmonitor.Snapshot{
 		Timestamp: now,
 		Health: appmonitor.EndpointResult{
 			Status: appmonitor.StatusAvailable,
@@ -442,7 +442,7 @@ func newTelemetryDeliveryTestAgent(
 		applicationSpool: applicationSpool,
 		telemetrySender:  sender,
 		controlHTTP: &control.Client{
-			Token: "test-agent-credential",
+			
 		},
 	}
 
@@ -458,7 +458,7 @@ func newTelemetryDeliveryTestAgent(
 	decisions := map[string]activation.GateDecision{
 		telemetryTestApplicationID: {
 			Enabled: true,
-			GrantID: "grant-current",
+			ApprovalID: "approval-current",
 			Capabilities: []string{
 				"server_metrics",
 				appmonitor.CapabilityApplicationMetrics,

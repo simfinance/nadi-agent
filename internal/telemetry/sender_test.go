@@ -109,7 +109,7 @@ func TestPurgePendingRemovesTelemetryWithoutQuarantine(t *testing.T) {
 		Source: Source{
 			Kind:          "application",
 			ApplicationID: applicationID,
-			GrantID:       "grant-old",
+			ApprovalID:    "approval-old",
 			EventID:       "event-old-grant",
 		},
 	}})
@@ -127,7 +127,7 @@ func TestPurgePendingRemovesTelemetryWithoutQuarantine(t *testing.T) {
 		t.Fatalf("pending telemetry remains after purge: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(directory, "quarantine.ndjson")); !os.IsNotExist(err) {
-		t.Fatalf("grant-invalid telemetry was retained in quarantine: %v", err)
+		t.Fatalf("approval-invalid telemetry was retained in quarantine: %v", err)
 	}
 }
 

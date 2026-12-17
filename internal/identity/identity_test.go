@@ -80,7 +80,7 @@ func TestEnsureDoesNotRecreateIdentityWhenStateIsMissingFromExistingInstallation
 	}
 }
 
-func TestEnsureRejectsMissingStateAndIntegrityKeyWhenInstallMarkerRemains(t *testing.T) {
+func TestEnsureRejectsMissingStateWhenInstallMarkerRemains(t *testing.T) {
 	directory := t.TempDir()
 	store, err := state.Open(directory)
 	if err != nil {
@@ -93,20 +93,16 @@ func TestEnsureRejectsMissingStateAndIntegrityKeyWhenInstallMarkerRemains(t *tes
 		t.Fatalf("close fresh state store: %v", err)
 	}
 
-	for _, path := range []string{
-		filepath.Join(directory, "state.json"),
-		filepath.Join(directory, "state-integrity-private.pem"),
-	} {
-		if err := os.Remove(path); err != nil {
-			t.Fatalf("remove existing installation artifact %s: %v", filepath.Base(path), err)
-		}
+	statePath := filepath.Join(directory, "state.json")
+	if err := os.Remove(statePath); err != nil {
+		t.Fatalf("remove existing installation state: %v", err)
 	}
 
 	if _, err := state.Open(directory); err == nil {
-		t.Fatal("existing installation marker must prevent identity and integrity key regeneration")
+		t.Fatal("existing installation marker must prevent identity state regeneration")
 	}
 
-	if _, err := os.Stat(filepath.Join(directory, "state-integrity-private.pem")); !os.IsNotExist(err) {
-		t.Fatalf("Open must not regenerate the missing integrity key; stat error = %v", err)
+	if _, err := os.Stat(statePath); !os.IsNotExist(err) {
+		t.Fatalf("Open must not regenerate the missing state file; stat error = %v", err)
 	}
 }

@@ -40,8 +40,8 @@ func (a *App) deliverTelemetry(
 				return nil
 			}
 			if source.Kind == "application" &&
-				(source.GrantID == "" ||
-					source.GrantID != decisions[source.ApplicationID].GrantID ||
+				(source.ApprovalID == "" ||
+					source.ApprovalID != decisions[source.ApplicationID].ApprovalID ||
 					(source.Stream == "application_logs" && !a.config.LogTelemetryEnabled) ||
 					!applicationStreamAllowed(decisions, source.ApplicationID, source.Stream)) {
 				if err := a.telemetrySender.PurgePending(); err != nil {
@@ -171,7 +171,7 @@ func (a *App) deliverTelemetry(
 			return fmt.Errorf("read application telemetry spool for %s: %w", application.ApplicationID, err)
 		}
 		for _, record := range applicationRecords {
-			if record.GrantID == "" || record.GrantID != decision.GrantID {
+			if record.ApprovalID == "" || record.ApprovalID != decision.ApprovalID {
 				if err := a.applicationSpool.Clear(application.ApplicationID); err != nil {
 					return fmt.Errorf("purge application telemetry after Activation Grant mismatch for %s: %w", application.ApplicationID, err)
 				}
@@ -182,7 +182,7 @@ func (a *App) deliverTelemetry(
 			source := telemetry.Source{
 				Kind:          "application",
 				ApplicationID: record.ApplicationID,
-				GrantID:       record.GrantID,
+				ApprovalID:    record.ApprovalID,
 				EventID:       record.EventID,
 			}
 			applicationID := record.ApplicationID
@@ -322,7 +322,7 @@ func (a *App) deliverTelemetry(
 		ctx,
 		agentState.CentralAgentID,
 		agentState.AgentInstanceID,
-		a.controlHTTP.Token,
+		"",
 		inputs,
 	)
 	if err != nil {
@@ -692,7 +692,7 @@ func buildApplicationLogInputs(record appspool.Record) ([]telemetry.InputRecord,
 			Source: telemetry.Source{
 				Kind:          "application",
 				ApplicationID: record.ApplicationID,
-				GrantID:       record.GrantID,
+				ApprovalID:    record.ApprovalID,
 				EventID:       record.EventID,
 			},
 		})

@@ -69,7 +69,7 @@ type InputRecord struct {
 type Source struct {
 	Kind             string `json:"kind"`
 	ApplicationID    string `json:"application_id,omitempty"`
-	GrantID          string `json:"grant_id,omitempty"`
+	ApprovalID       string `json:"approval_id,omitempty"`
 	EventID          string `json:"event_id"`
 	Stream           string `json:"stream"`
 	Quarantined      bool   `json:"quarantined,omitempty"`
@@ -581,7 +581,7 @@ func (s *Sender) buildPending(instanceID string, inputs []InputRecord) (*pending
 }
 
 func inputSourceKey(source Source) string {
-	return source.Kind + "|" + source.ApplicationID + "|" + source.GrantID + "|" + source.EventID
+	return source.Kind + "|" + source.ApplicationID + "|" + source.ApprovalID + "|" + source.EventID
 }
 
 func (s *Sender) splitPending(pending pendingBatch) error {
