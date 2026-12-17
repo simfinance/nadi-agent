@@ -16,8 +16,6 @@ type Config struct {
 	PollInterval              time.Duration
 	HTTPTimeout               time.Duration
 	StateDir                  string
-	ActivationPublicKeyPath   string
-	ActivationKeyID           string
 	LogTelemetryEnabled       bool
 	SystemLogTelemetryEnabled bool
 	NginxErrorLogPath         string
@@ -31,8 +29,6 @@ func Load() (Config, error) {
 		PollInterval:              30 * time.Second,
 		HTTPTimeout:               10 * time.Second,
 		StateDir:                  envOrDefault("NADI_STATE_DIR", "/var/lib/nadi/state"),
-		ActivationPublicKeyPath:   envOrDefault("NADI_ACTIVATION_PUBLIC_KEY", "/etc/nadi/keys/activation-public.pem"),
-		ActivationKeyID:           envOrDefault("NADI_ACTIVATION_KEY_ID", "nadi-central-2026-01"),
 		LogTelemetryEnabled:       true,
 		SystemLogTelemetryEnabled: false,
 		NginxErrorLogPath:         strings.TrimSpace(os.Getenv("NADI_AGENT_NGINX_ERROR_LOG_PATH")),

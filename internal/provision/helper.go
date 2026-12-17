@@ -31,13 +31,9 @@ const (
 	agentManifestPath       = "/etc/nadi/applications.json"
 	agentUnitPath           = "/etc/systemd/system/nadi-agent.service"
 	brokerUnitPath          = "/etc/systemd/system/nadi-handoff-broker.service"
-	activationPublicKeyPath = "/etc/nadi/keys/activation-public.pem"
 	maximumArtifactBytes    = 128 << 20
 	maximumHelperOutput     = 16 << 10
 )
-
-//go:embed assets/activation-public.pem
-var helperActivationPublicKey []byte
 
 //go:embed assets/nadi-agent.service
 var helperAgentUnit []byte
@@ -74,7 +70,6 @@ func agentInstallationAssetsAt(
 	return []provisionAsset{
 		{path: targetPath(agentBinaryPath), content: artifact, mode: 0755, uid: ownerUID, gid: ownerGID},
 		{path: targetPath(trustedProvisionHelperPath), content: artifact, mode: 0755, uid: ownerUID, gid: ownerGID},
-		{path: targetPath(activationPublicKeyPath), content: helperActivationPublicKey, mode: 0644, uid: ownerUID, gid: ownerGID},
 		{path: targetPath(agentUnitPath), content: helperAgentUnit, mode: 0644, uid: ownerUID, gid: ownerGID},
 		{path: targetPath(brokerUnitPath), content: helperBrokerUnit, mode: 0644, uid: ownerUID, gid: ownerGID},
 	}
@@ -598,7 +593,7 @@ func installAgentAssets(artifactPath string, expectedDigest string) error {
 
 	digest := sha256.Sum256(artifact)
 	if hex.EncodeToString(digest[:]) != expectedDigest {
-		return errors.New("Agent artifact changed after signature and checksum verification")
+		return errors.New("Agent artifact changed after local staging")
 	}
 
 	for _, asset := range agentInstallationAssets(artifact) {
@@ -695,8 +690,6 @@ func runAgentEnrollment(manifestPath string, identity helperRuntimeIdentity) ([]
 		"HOME=" + agentStateDirectory,
 		"NADI_CENTRAL_URL=https://nadi.pesantrenalirsyad.org",
 		"NADI_STATE_DIR=" + agentStateDirectory,
-		"NADI_ACTIVATION_PUBLIC_KEY=" + activationPublicKeyPath,
-		"NADI_ACTIVATION_KEY_ID=nadi-central-2026-01",
 		"NADI_AGENT_HANDOFF_SOCKET=/run/nadi/credential-handoff.sock",
 	}
 	command.SysProcAttr = &syscall.SysProcAttr{

@@ -882,8 +882,6 @@ func runAgentIdentityVerification(identity helperRuntimeIdentity) ([]byte, error
 		"HOME=" + agentStateDirectory,
 		"NADI_CENTRAL_URL=https://nadi.pesantrenalirsyad.org",
 		"NADI_STATE_DIR=" + agentStateDirectory,
-		"NADI_ACTIVATION_PUBLIC_KEY=" + activationPublicKeyPath,
-		"NADI_ACTIVATION_KEY_ID=nadi-central-2026-01",
 		"NADI_AGENT_HANDOFF_SOCKET=/run/nadi/credential-handoff.sock",
 	}
 	command.SysProcAttr = &syscall.SysProcAttr{
@@ -1605,7 +1603,6 @@ func verifyInstalledNADIAssets() error {
 		size int64
 	}{
 		{path: agentBinaryPath, size: maximumArtifactBytes},
-		{path: activationPublicKeyPath, size: 64 * 1024},
 		{path: agentUnitPath, size: 64 * 1024},
 		{path: brokerUnitPath, size: 64 * 1024},
 		{path: brokerMappingPath, size: 64 * 1024},
