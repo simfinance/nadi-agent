@@ -22,9 +22,8 @@ const (
 	nadiConfigDirectoryMode os.FileMode = 0750
 )
 
-// InstallBrokerArtifacts installs only the fixed broker mapping, per-application
-// credential directories, and generated systemd drop-in. It never starts or
-// reloads a service.
+// InstallBrokerArtifacts installs the fixed broker mapping, activation-state directory,
+// and generated systemd drop-in. It never starts or reloads a service.
 func InstallBrokerArtifacts(
 	config handoffbroker.Config,
 	mappingJSON []byte,
@@ -86,20 +85,12 @@ func installBrokerArtifactsAt(
 		ownerUID,
 		ownerGID,
 	); err != nil {
-		return fmt.Errorf("prepare Bridge credential root: %w", err)
+		return fmt.Errorf("prepare Bridge configuration root: %w", err)
 	}
 
-	for _, application := range config.Applications {
-		credentialDirectory := filepath.Join(bridgeRoot, application.ApplicationID)
-		if err := ensureDirectoryTree(
-			root,
-			credentialDirectory,
-			bridgeDirectoryMode,
-			ownerUID,
-			ownerGID,
-		); err != nil {
-			return fmt.Errorf("prepare application credential directory: %w", err)
-		}
+	stateDirectory := filepath.Join(root, "run", "nadi", "bridge-state")
+	if err := ensureDirectoryTree(root, stateDirectory, 0755, ownerUID, ownerGID); err != nil {
+		return fmt.Errorf("prepare Bridge activation-state directory: %w", err)
 	}
 
 	mappingPath := filepath.Join(root, "etc", "nadi", "bridge-mappings.json")
@@ -129,7 +120,7 @@ func installBrokerArtifactsAt(
 		"systemd",
 		"system",
 		"nadi-handoff-broker.service.d",
-		"bridge-credentials.conf",
+		"bridge-application-state.conf",
 	)
 	if err := ensureDirectoryTree(
 		root,
@@ -220,22 +211,12 @@ func installBrokerArtifactsJournaledAt(
 		store,
 		journal,
 	); err != nil {
-		return fmt.Errorf("prepare Bridge credential root: %w", err)
+		return fmt.Errorf("prepare Bridge configuration root: %w", err)
 	}
 
-	for _, application := range config.Applications {
-		credentialDirectory := filepath.Join(bridgeRoot, application.ApplicationID)
-		if err := ensureDirectoryTreeJournaled(
-			root,
-			credentialDirectory,
-			bridgeDirectoryMode,
-			ownerUID,
-			ownerGID,
-			store,
-			journal,
-		); err != nil {
-			return fmt.Errorf("prepare application credential directory: %w", err)
-		}
+	stateDirectory := filepath.Join(root, "run", "nadi", "bridge-state")
+	if err := ensureDirectoryTreeJournaled(root, stateDirectory, 0755, ownerUID, ownerGID, store, journal); err != nil {
+		return fmt.Errorf("prepare Bridge activation-state directory: %w", err)
 	}
 
 	mappingPath := filepath.Join(root, "etc", "nadi", "bridge-mappings.json")
@@ -268,7 +249,7 @@ func installBrokerArtifactsJournaledAt(
 		"systemd",
 		"system",
 		"nadi-handoff-broker.service.d",
-		"bridge-credentials.conf",
+		"bridge-application-state.conf",
 	)
 	if err := ensureDirectoryTreeJournaled(
 		root,
@@ -309,9 +290,7 @@ func expectedEnrollmentJournalTargets(
 	}
 
 	addDirectoryTree("/var/lib/nadi-bridge")
-	for _, application := range config.Applications {
-		addDirectoryTree(filepath.Join("/var/lib/nadi-bridge", application.ApplicationID))
-	}
+	addDirectoryTree("/run/nadi/bridge-state")
 	addDirectoryTree(filepath.Dir(brokerMappingPath))
 	addDirectoryTree(filepath.Dir(brokerDropInPath))
 
@@ -350,17 +329,9 @@ func verifyBrokerArtifactDirectories(
 	}{
 		{path: filepath.Join(root, "var", "lib", "nadi-bridge"), mode: bridgeDirectoryMode},
 		{path: filepath.Join(root, "var", "lib", "nadi-bridge", "config"), mode: bridgeApplicationConfigDirectoryMode},
+		{path: filepath.Join(root, "run", "nadi", "bridge-state"), mode: 0755},
 		{path: filepath.Join(root, "etc", "nadi"), mode: nadiConfigDirectoryMode},
 		{path: filepath.Join(root, "etc", "systemd", "system", "nadi-handoff-broker.service.d"), mode: systemDirectoryMode},
-	}
-	for _, application := range config.Applications {
-		directories = append(directories, struct {
-			path string
-			mode os.FileMode
-		}{
-			path: filepath.Join(root, "var", "lib", "nadi-bridge", application.ApplicationID),
-			mode: bridgeDirectoryMode,
-		})
 	}
 
 	for _, directory := range directories {
