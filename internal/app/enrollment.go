@@ -24,7 +24,7 @@ func (a *App) Enroll(ctx context.Context, manifestPath string) error {
 	}
 
 	if agentState.PendingEnrollment == nil {
-		if agentState.AgentCredential != "" || agentState.EnrollmentStatus == "registered" {
+		if agentState.EnrollmentStatus == "registered" {
 			return errors.New("this Agent is already enrolled; refusing to create a second Enrollment request")
 		}
 

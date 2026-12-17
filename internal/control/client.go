@@ -29,7 +29,6 @@ func NewClient(baseURL string, timeout time.Duration) *Client {
 
 	return &Client{
 		BaseURL: baseURL,
-		Token:   token,
 		HTTP: &http.Client{
 			Timeout:   timeout,
 			Transport: transport,
@@ -39,7 +38,6 @@ func NewClient(baseURL string, timeout time.Duration) *Client {
 		},
 	}
 }
-
 
 func (c *Client) SetPollURL(pollURL string) {
 	c.PollURL = pollURL
