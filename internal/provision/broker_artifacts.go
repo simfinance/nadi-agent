@@ -15,7 +15,7 @@ import (
 const (
 	maximumEnrollmentSummaryBytes = 16 * 1024
 	brokerMappingPath             = "/etc/nadi/bridge-mappings.json"
-	brokerDropInPath              = "/etc/systemd/system/nadi-handoff-broker.service.d/bridge-credentials.conf"
+	brokerDropInPath              = "/etc/systemd/system/nadi-handoff-broker.service.d/bridge-application-state.conf"
 )
 
 type enrollmentSummary struct {
@@ -127,8 +127,7 @@ func BuildBrokerArtifacts(
 			BasePath:            local.BasePath,
 			RuntimeUID:          local.RuntimeUID,
 			RuntimeGID:          local.RuntimeGID,
-			CredentialFile:      "/var/lib/nadi-bridge/" + application.ApplicationID + "/credential",
-			ActivationStateFile: "/run/nadi/bridge-state/" + application.ApplicationID + ".json",
+						ActivationStateFile: "/run/nadi/bridge-state/" + application.ApplicationID + ".json",
 		})
 	}
 
@@ -162,8 +161,7 @@ func BuildBrokerArtifacts(
 	return config, mappingJSON, dropIn, nil
 }
 
-// BuildBrokerDropIn grants the broker write access only to the exact
-// per-application credential directories represented by a validated mapping.
+// BuildBrokerDropIn grants the broker write access to the activation-state directory.
 func BuildBrokerDropIn(config handoffbroker.Config) (string, error) {
 	if _, err := handoffbroker.NewServer(
 		"/run/nadi/credential-handoff.sock",
@@ -172,12 +170,7 @@ func BuildBrokerDropIn(config handoffbroker.Config) (string, error) {
 		return "", fmt.Errorf("invalid broker mapping for systemd drop-in: %w", err)
 	}
 
-	paths := make([]string, 0, len(config.Applications))
-	for _, application := range config.Applications {
-		paths = append(paths, "/var/lib/nadi-bridge/"+application.ApplicationID)
-	}
-
-	sort.Strings(paths)
+	paths := []string{"/run/nadi/bridge-state"}
 
 	var builder strings.Builder
 	builder.WriteString("[Service]\n")

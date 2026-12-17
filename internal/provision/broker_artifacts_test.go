@@ -68,8 +68,8 @@ func TestBuildBrokerArtifactsReconcilesEveryApplication(t *testing.T) {
 		t.Fatalf("expected mappings to be sorted by application ID, got %q", config.Applications[0].ApplicationID)
 	}
 
-	if !strings.Contains(string(mappingJSON), "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential") {
-		t.Fatal("mapping JSON does not contain the fixed external credential destination")
+	if strings.Contains(string(mappingJSON), "credential") {
+		t.Fatal("broker mapping must not contain credential material or destinations")
 	}
 
 	if !strings.Contains(dropIn, "ReadWritePaths=/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001\n") ||
@@ -152,7 +152,6 @@ func TestBuildBrokerDropInRejectsInvalidMapping(t *testing.T) {
 				BasePath:            "/srv/www/app-one",
 				RuntimeUID:          1001,
 				RuntimeGID:          1001,
-				CredentialFile:      "/var/lib/nadi-bridge/not-a-uuid/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/not-a-uuid.json",
 			},
 		},

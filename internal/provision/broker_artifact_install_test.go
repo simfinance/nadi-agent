@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 
 	"nadi-agent/internal/handoffbroker"
@@ -26,7 +25,6 @@ func TestInstallBrokerArtifactsWritesOnlyValidatedDestinations(t *testing.T) {
 				BasePath:            "/srv/www/app-one",
 				RuntimeUID:          1001,
 				RuntimeGID:          1001,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
 			},
 		},
@@ -64,13 +62,13 @@ func TestInstallBrokerArtifactsWritesOnlyValidatedDestinations(t *testing.T) {
 		t.Fatalf("expected mapping mode 0600, got %04o", mappingInfo.Mode().Perm())
 	}
 
-	dropInPath := filepath.Join(root, "etc", "systemd", "system", "nadi-handoff-broker.service.d", "bridge-credentials.conf")
+	dropInPath := filepath.Join(root, "etc", "systemd", "system", "nadi-handoff-broker.service.d", "bridge-application-state.conf")
 	dropInBytes, err := os.ReadFile(dropInPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if string(dropInBytes) != dropIn || strings.Contains(string(dropInBytes), "ReadWritePaths=/var/lib/nadi-bridge\n") {
+	if string(dropInBytes) != dropIn || !strings.Contains(string(dropInBytes), "ReadWritePaths=/run/nadi/bridge-state\n") {
 		t.Fatal("installed systemd drop-in does not preserve the exact application write scope")
 	}
 
@@ -91,19 +89,10 @@ func TestInstallBrokerArtifactsWritesOnlyValidatedDestinations(t *testing.T) {
 		t.Fatalf("expected system /var/lib mode 0755, got %04o", varLibInfo.Mode().Perm())
 	}
 
-	credentialDirectory := filepath.Join(bridgeRoot, "00000000-0000-4000-8000-000000000001")
-	directoryInfo, err := os.Stat(credentialDirectory)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if directoryInfo.Mode().Perm() != 0711 {
-		t.Fatalf("expected credential directory mode 0711, got %04o", directoryInfo.Mode().Perm())
-	}
-
-	stat, ok := directoryInfo.Sys().(*syscall.Stat_t)
-	if !ok || int(stat.Uid) != uid || int(stat.Gid) != gid {
-		t.Fatal("credential directory ownership does not match the expected owner")
+	stateDirectory := filepath.Join(root, "run", "nadi", "bridge-state")
+	stateDirectoryInfo, err := os.Stat(stateDirectory)
+	if err != nil || stateDirectoryInfo.Mode().Perm() != 0755 {
+		t.Fatalf("Bridge activation-state directory was not installed with mode 0755: %v", err)
 	}
 }
 
@@ -156,7 +145,6 @@ func TestInstallBrokerArtifactsRejectsMismatchedDropIn(t *testing.T) {
 				BasePath:            "/srv/www/app-one",
 				RuntimeUID:          1001,
 				RuntimeGID:          1001,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000/000000000001.json",
 			},
 		},
@@ -207,7 +195,6 @@ func TestVerifyBrokerArtifactDirectoriesRejectsSymlinkAncestor(t *testing.T) {
 				BasePath:            "/srv/www/app-one",
 				RuntimeUID:          1001,
 				RuntimeGID:          1001,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
 			},
 		},
@@ -215,8 +202,8 @@ func TestVerifyBrokerArtifactDirectoriesRejectsSymlinkAncestor(t *testing.T) {
 
 	directories := map[string]os.FileMode{
 		filepath.Join(root, "var", "lib", "nadi-bridge"):                                       0711,
-		filepath.Join(root, "var", "lib", "nadi-bridge", config.Applications[0].ApplicationID): 0711,
 		filepath.Join(root, "etc", "nadi"):                                                     0750,
+		filepath.Join(root, "run", "nadi", "bridge-state"):                                           0755,
 		filepath.Join(root, "etc", "systemd", "system", "nadi-handoff-broker.service.d"):       0755,
 	}
 
@@ -276,7 +263,6 @@ func TestInstallBrokerArtifactsJournaledRollsBackWhenDropInAncestorIsSymlinked(t
 				BasePath:            "/srv/www/app-one",
 				RuntimeUID:          1001,
 				RuntimeGID:          1001,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
 			},
 		},
