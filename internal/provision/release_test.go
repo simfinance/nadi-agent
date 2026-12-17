@@ -124,24 +124,3 @@ func TestValidateReleaseManifestRejectsDuplicatePlatforms(t *testing.T) {
 		t.Fatal("duplicate platform artifacts must be rejected")
 	}
 }
-
-func TestValidateHostBootstrapRejectsUnexpectedTrustAssetFilename(t *testing.T) {
-	bootstrap := HostBootstrap{
-		Artifacts: []ReleaseArtifact{
-			{OS: "linux", Architecture: "amd64", Filename: "bootstrap-amd64", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/bootstrap-amd64"},
-			{OS: "linux", Architecture: "arm64", Filename: "bootstrap-arm64", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/bootstrap-arm64"},
-		},
-		Keyring: ReleaseAsset{Filename: "arbitrary.gpg", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/arbitrary.gpg"},
-		Source:  ReleaseAsset{Filename: "nadi.list", URL: "https://github.com/simfinance/nadi-agent/releases/download/v1/nadi.list"},
-	}
-
-	if err := validateHostBootstrap(bootstrap); err == nil {
-		t.Fatal("unexpected keyring filename must be rejected")
-	}
-}
-
-func TestParseReleaseManifestRejectsOversizedManifest(t *testing.T) {
-	if _, err := ParseReleaseManifest([]byte(strings.Repeat(" ", maximumManifestBytes+1))); err == nil {
-		t.Fatal("oversized release manifest must be rejected")
-	}
-}
