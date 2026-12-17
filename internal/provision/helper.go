@@ -24,15 +24,15 @@ import (
 )
 
 const (
-	agentAccountName        = "nadi-agent"
-	agentBinaryPath         = "/opt/nadi/bin/nadi-agent"
-	agentStateDirectory     = "/var/lib/nadi/state"
-	agentStateFile          = "/var/lib/nadi/state/state.json"
-	agentManifestPath       = "/etc/nadi/applications.json"
-	agentUnitPath           = "/etc/systemd/system/nadi-agent.service"
-	brokerUnitPath          = "/etc/systemd/system/nadi-handoff-broker.service"
-	maximumArtifactBytes    = 128 << 20
-	maximumHelperOutput     = 16 << 10
+	agentAccountName     = "nadi-agent"
+	agentBinaryPath      = "/opt/nadi/bin/nadi-agent"
+	agentStateDirectory  = "/var/lib/nadi/state"
+	agentStateFile       = "/var/lib/nadi/state/state.json"
+	agentManifestPath    = "/etc/nadi/applications.json"
+	agentUnitPath        = "/etc/systemd/system/nadi-agent.service"
+	brokerUnitPath       = "/etc/systemd/system/nadi-handoff-broker.service"
+	maximumArtifactBytes = 128 << 20
+	maximumHelperOutput  = 16 << 10
 )
 
 //go:embed assets/nadi-agent.service

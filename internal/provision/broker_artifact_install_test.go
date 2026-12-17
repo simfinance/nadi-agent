@@ -201,10 +201,10 @@ func TestVerifyBrokerArtifactDirectoriesRejectsSymlinkAncestor(t *testing.T) {
 	}
 
 	directories := map[string]os.FileMode{
-		filepath.Join(root, "var", "lib", "nadi-bridge"):                                       0711,
-		filepath.Join(root, "etc", "nadi"):                                                     0750,
-		filepath.Join(root, "run", "nadi", "bridge-state"):                                           0755,
-		filepath.Join(root, "etc", "systemd", "system", "nadi-handoff-broker.service.d"):       0755,
+		filepath.Join(root, "var", "lib", "nadi-bridge"):                                 0711,
+		filepath.Join(root, "etc", "nadi"):                                               0750,
+		filepath.Join(root, "run", "nadi", "bridge-state"):                               0755,
+		filepath.Join(root, "etc", "systemd", "system", "nadi-handoff-broker.service.d"): 0755,
 	}
 
 	for directory, mode := range directories {

@@ -61,9 +61,9 @@ type Request struct {
 }
 
 type Response struct {
-	ProtocolVersion   int    `json:"protocol_version"`
+	ProtocolVersion int    `json:"protocol_version"`
 	Success         bool   `json:"success"`
-	ApplicationID     string `json:"application_id,omitempty"`
+	ApplicationID   string `json:"application_id,omitempty"`
 	ErrorCode       string `json:"error_code,omitempty"`
 }
 

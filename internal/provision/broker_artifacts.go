@@ -127,7 +127,7 @@ func BuildBrokerArtifacts(
 			BasePath:            local.BasePath,
 			RuntimeUID:          local.RuntimeUID,
 			RuntimeGID:          local.RuntimeGID,
-						ActivationStateFile: "/run/nadi/bridge-state/" + application.ApplicationID + ".json",
+			ActivationStateFile: "/run/nadi/bridge-state/" + application.ApplicationID + ".json",
 		})
 	}
 

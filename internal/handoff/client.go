@@ -34,9 +34,9 @@ type ActivationStateRequest struct {
 }
 
 type Response struct {
-	ProtocolVersion   int    `json:"protocol_version"`
+	ProtocolVersion int    `json:"protocol_version"`
 	Success         bool   `json:"success"`
-	ApplicationID     string `json:"application_id"`
+	ApplicationID   string `json:"application_id"`
 	ErrorCode       string `json:"error_code,omitempty"`
 }
 
