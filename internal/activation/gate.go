@@ -15,9 +15,7 @@ type GateDecision struct {
 	Capabilities []string
 }
 
-type Gate struct
-{
-}
+type Gate struct{}
 
 func (g *Gate) Evaluate(
 	application state.EnrolledApplication,
