@@ -97,16 +97,16 @@ func TestApplicationSpoolDiscardsRecordsFromPreviousActivationGrant(t *testing.T
 	}
 
 	snapshot := appmonitor.Snapshot{Timestamp: time.Now().UTC()}
-	if _, err := store.AppendForGrant("server-1", "agent-1", "app-1", "grant-old", snapshot); err != nil {
+	if _, err := store.AppendForApproval("server-1", "agent-1", "app-1", "approval-old", snapshot); err != nil {
 		t.Fatal(err)
 	}
 
-	cleared, err := store.ClearUnlessGrant("app-1", "grant-current")
+	cleared, err := store.ClearUnlessApproval("app-1", "approval-current")
 	if err != nil {
-		t.Fatalf("clear records from previous grant: %v", err)
+		t.Fatalf("clear records from previous approval: %v", err)
 	}
 	if !cleared {
-		t.Fatal("records from a previous Activation Grant were not discarded")
+		t.Fatal("records from a previous Central approval were not discarded")
 	}
 
 	records, err := store.ReadBatch("app-1", 10)
@@ -114,36 +114,36 @@ func TestApplicationSpoolDiscardsRecordsFromPreviousActivationGrant(t *testing.T
 		t.Fatalf("read cleared application spool: %v", err)
 	}
 	if len(records) != 0 {
-		t.Fatalf("previous-grant telemetry remained in the spool: %#v", records)
+		t.Fatalf("previous-approval telemetry remained in the spool: %#v", records)
 	}
 
-	if _, err := store.AppendForGrant("server-1", "agent-1", "app-1", "grant-current", snapshot); err != nil {
+	if _, err := store.AppendForApproval("server-1", "agent-1", "app-1", "approval-current", snapshot); err != nil {
 		t.Fatal(err)
 	}
-	cleared, err = store.ClearUnlessGrant("app-1", "grant-current")
+	cleared, err = store.ClearUnlessApproval("app-1", "approval-current")
 	if err != nil {
-		t.Fatalf("validate current grant records: %v", err)
+		t.Fatalf("validate current approval records: %v", err)
 	}
 	if cleared {
-		t.Fatal("records belonging to the current Activation Grant were discarded")
+		t.Fatal("records belonging to the current Central approval were discarded")
 	}
 
 	records, err = store.ReadBatch("app-1", 10)
 	if err != nil {
-		t.Fatalf("read current-grant application spool: %v", err)
+		t.Fatalf("read current-approval application spool: %v", err)
 	}
-	if len(records) != 1 || records[0].GrantID != "grant-current" {
-		t.Fatalf("current-grant telemetry was not retained: %#v", records)
+	if len(records) != 1 || records[0].ApprovalID != "approval-current" {
+		t.Fatalf("current-approval telemetry was not retained: %#v", records)
 	}
 }
 
-func TestAppendForGrantRequiresGrantID(t *testing.T) {
+func TestAppendForApprovalRequiresApprovalID(t *testing.T) {
 	store, err := Open(t.TempDir(), DefaultMaxBytes, DefaultMaxRecords)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = store.AppendForGrant(
+	_, err = store.AppendForApproval(
 		"server-1",
 		"agent-1",
 		"app-1",
@@ -151,7 +151,7 @@ func TestAppendForGrantRequiresGrantID(t *testing.T) {
 		appmonitor.Snapshot{Timestamp: time.Now().UTC()},
 	)
 	if err == nil {
-		t.Fatal("application telemetry must not be spooled without a grant ID")
+		t.Fatal("application telemetry must not be spooled without a approval marker")
 	}
 }
 

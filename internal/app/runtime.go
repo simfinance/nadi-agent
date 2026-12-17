@@ -68,7 +68,7 @@ func (a *App) evaluateRuntimeGates(
 		a.logger.Info(
 			"Runtime Activation Gate open",
 			"application_id", application.ApplicationID,
-			"approval_marker", decision.GrantID,
+			"approval_marker", decision.ApprovalID,
 			"capabilities", decision.Capabilities,
 		)
 

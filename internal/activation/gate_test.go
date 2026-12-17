@@ -84,8 +84,8 @@ func TestAdminApprovalOpensMonitoringWithoutGrantOrSignature(t *testing.T) {
 	if !decision.Enabled {
 		t.Fatalf("monitoring should start after admin approval: %s", decision.Reason)
 	}
-	if decision.GrantID != "central-approved" {
-		t.Fatalf("unexpected approval marker: %q", decision.GrantID)
+	if decision.ApprovalID != "central-approved" {
+		t.Fatalf("unexpected approval marker: %q", decision.ApprovalID)
 	}
 	if len(decision.Capabilities) < 6 {
 		t.Fatalf("expected complete monitoring capability set, got %#v", decision.Capabilities)

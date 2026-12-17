@@ -11,7 +11,7 @@ import (
 type GateDecision struct {
 	Enabled      bool
 	Reason       string
-	GrantID      string
+	ApprovalID      string
 	Capabilities []string
 }
 
@@ -48,7 +48,7 @@ func (g *Gate) Evaluate(
 
 	decision.Enabled = true
 	decision.Reason = "application is approved and monitoring is active"
-	decision.GrantID = "central-approved"
+	decision.ApprovalID = "central-approved"
 	decision.Capabilities = []string{
 		"server_metrics",
 		"application_metrics",

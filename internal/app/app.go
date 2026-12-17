@@ -345,10 +345,10 @@ collectionLoop:
 			continue
 		}
 
-		cleared, err := a.applicationSpool.ClearUnlessGrant(application.ApplicationID, decision.GrantID)
+		cleared, err := a.applicationSpool.ClearUnlessApproval(application.ApplicationID, decision.ApprovalID)
 		if err != nil {
 			a.logger.Error(
-				"Application telemetry spool grant validation failed; collection remains stopped",
+				"Application telemetry spool approval marker validation failed; collection remains stopped",
 				"application_id", application.ApplicationID,
 				"error", err,
 			)
@@ -356,9 +356,9 @@ collectionLoop:
 		}
 		if cleared {
 			a.logger.Info(
-				"Application telemetry from a previous Activation Grant was discarded",
+				"Application telemetry from a previous Central approval was discarded",
 				"application_id", application.ApplicationID,
-				"grant_id", decision.GrantID,
+				"approval_id", decision.ApprovalID,
 			)
 		}
 
@@ -441,11 +441,11 @@ collectionLoop:
 					}
 				}
 			}
-			record, err := a.applicationSpool.AppendForGrant(
+			record, err := a.applicationSpool.AppendForApproval(
 				agentState.CentralServerID,
 				agentState.CentralAgentID,
 				application.ApplicationID,
-				decision.GrantID,
+				decision.ApprovalID,
 				snapshot,
 			)
 			if err != nil {

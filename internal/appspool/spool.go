@@ -31,7 +31,7 @@ type Record struct {
 	ServerID      string              `json:"server_id"`
 	AgentID       string              `json:"agent_id"`
 	ApplicationID string              `json:"application_id"`
-	GrantID       string              `json:"grant_id,omitempty"`
+	ApprovalID       string              `json:"approval_id,omitempty"`
 	Timestamp     time.Time           `json:"timestamp"`
 	Payload       appmonitor.Snapshot `json:"payload"`
 }
@@ -60,9 +60,9 @@ func (s *Store) Append(serverID string, agentID string, applicationID string, sn
 	return s.append(serverID, agentID, applicationID, "", snapshot)
 }
 
-func (s *Store) AppendForGrant(serverID string, agentID string, applicationID string, grantID string, snapshot appmonitor.Snapshot) (Record, error) {
+func (s *Store) AppendForApproval(serverID string, agentID string, applicationID string, grantID string, snapshot appmonitor.Snapshot) (Record, error) {
 	if strings.TrimSpace(grantID) == "" {
-		return Record{}, errors.New("grant_id is required for application telemetry")
+		return Record{}, errors.New("approval_id is required for application telemetry")
 	}
 
 	return s.append(serverID, agentID, applicationID, grantID, snapshot)
@@ -85,7 +85,7 @@ func (s *Store) append(serverID string, agentID string, applicationID string, gr
 		ServerID:      serverID,
 		AgentID:       agentID,
 		ApplicationID: applicationID,
-		GrantID:       grantID,
+		ApprovalID:       grantID,
 		Timestamp:     snapshot.Timestamp.UTC(),
 		Payload:       snapshot,
 	}
@@ -276,12 +276,12 @@ func (s *Store) Clear(applicationID string) error {
 	return nil
 }
 
-func (s *Store) ClearUnlessGrant(applicationID string, grantID string) (bool, error) {
+func (s *Store) ClearUnlessApproval(applicationID string, grantID string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if strings.TrimSpace(applicationID) == "" || strings.TrimSpace(grantID) == "" {
-		return false, errors.New("application_id and grant_id are required")
+		return false, errors.New("application_id and approval_id are required")
 	}
 
 	path := s.path(applicationID)
@@ -290,7 +290,7 @@ func (s *Store) ClearUnlessGrant(applicationID string, grantID string) (bool, er
 		if errors.Is(err, os.ErrNotExist) {
 			return false, nil
 		}
-		return false, fmt.Errorf("open application spool for grant validation: %w", err)
+		return false, fmt.Errorf("open application spool for approval marker validation: %w", err)
 	}
 
 	mismatch := false
@@ -300,30 +300,30 @@ func (s *Store) ClearUnlessGrant(applicationID string, grantID string) (bool, er
 		var record Record
 		if err := json.Unmarshal(scanner.Bytes(), &record); err != nil {
 			_ = file.Close()
-			return false, fmt.Errorf("decode application spool during grant validation: %w", err)
+			return false, fmt.Errorf("decode application spool during approval marker validation: %w", err)
 		}
 		if record.ApplicationID != applicationID {
 			_ = file.Close()
-			return false, errors.New("application spool identity mismatch during grant validation")
+			return false, errors.New("application spool identity mismatch during approval marker validation")
 		}
-		if record.GrantID != grantID {
+		if record.ApprovalID != grantID {
 			mismatch = true
 			break
 		}
 	}
 	if err := scanner.Err(); err != nil {
 		_ = file.Close()
-		return false, fmt.Errorf("scan application spool during grant validation: %w", err)
+		return false, fmt.Errorf("scan application spool during approval marker validation: %w", err)
 	}
 	if err := file.Close(); err != nil {
-		return false, fmt.Errorf("close application spool after grant validation: %w", err)
+		return false, fmt.Errorf("close application spool after approval marker validation: %w", err)
 	}
 
 	if !mismatch {
 		return false, nil
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return false, fmt.Errorf("clear application telemetry from a previous Activation Grant: %w", err)
+		return false, fmt.Errorf("clear application telemetry from a previous Central approval: %w", err)
 	}
 
 	directory, err := os.Open(s.directory)
