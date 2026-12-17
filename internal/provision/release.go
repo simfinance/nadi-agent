@@ -122,7 +122,6 @@ func validateReleaseManifest(manifest ReleaseManifest) error {
 		return errors.New("release manifest protocol_version is invalid")
 	}
 
-
 	if len(manifest.Artifacts) == 0 {
 		return errors.New("release manifest contains no artifacts")
 	}
