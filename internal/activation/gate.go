@@ -11,7 +11,7 @@ import (
 type GateDecision struct {
 	Enabled      bool
 	Reason       string
-	ApprovalID      string
+	ApprovalID   string
 	Capabilities []string
 }
 

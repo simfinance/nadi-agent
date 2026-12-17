@@ -37,19 +37,19 @@ type EnrolledApplication struct {
 
 
 type State struct {
-	SchemaVersion             int                   `json:"schema_version"`
-	AgentInstanceID           string                `json:"agent_instance_id"`
-	Hostname                  string                `json:"hostname"`
-	MachineFingerprint        string                `json:"machine_fingerprint"`
-	CentralAgentID            string                `json:"central_agent_id,omitempty"`
-	CentralServerID           string                `json:"central_server_id,omitempty"`
-	ControlPollURL            string                `json:"control_poll_url,omitempty"`
-	PollIntervalSeconds       int                   `json:"poll_interval_seconds,omitempty"`
-	Applications              []EnrolledApplication `json:"applications,omitempty"`
-	PendingEnrollment         *PendingEnrollment    `json:"pending_enrollment,omitempty"`
-	EnrollmentStatus          string                `json:"enrollment_status"`
-	CreatedAt                 time.Time             `json:"created_at"`
-	UpdatedAt                 time.Time             `json:"updated_at"`
+	SchemaVersion       int                   `json:"schema_version"`
+	AgentInstanceID     string                `json:"agent_instance_id"`
+	Hostname            string                `json:"hostname"`
+	MachineFingerprint  string                `json:"machine_fingerprint"`
+	CentralAgentID      string                `json:"central_agent_id,omitempty"`
+	CentralServerID     string                `json:"central_server_id,omitempty"`
+	ControlPollURL      string                `json:"control_poll_url,omitempty"`
+	PollIntervalSeconds int                   `json:"poll_interval_seconds,omitempty"`
+	Applications        []EnrolledApplication `json:"applications,omitempty"`
+	PendingEnrollment   *PendingEnrollment    `json:"pending_enrollment,omitempty"`
+	EnrollmentStatus    string                `json:"enrollment_status"`
+	CreatedAt           time.Time             `json:"created_at"`
+	UpdatedAt           time.Time             `json:"updated_at"`
 }
 
 type Store struct {
@@ -237,7 +237,6 @@ func LoadReadOnly(directory string) (State, error) {
 	if current.AgentInstanceID == "" {
 		return State{}, errors.New("persisted Agent state has an empty agent_instance_id")
 	}
-
 
 	return current, nil
 }

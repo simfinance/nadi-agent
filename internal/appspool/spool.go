@@ -31,7 +31,7 @@ type Record struct {
 	ServerID      string              `json:"server_id"`
 	AgentID       string              `json:"agent_id"`
 	ApplicationID string              `json:"application_id"`
-	ApprovalID       string              `json:"approval_id,omitempty"`
+	ApprovalID    string              `json:"approval_id,omitempty"`
 	Timestamp     time.Time           `json:"timestamp"`
 	Payload       appmonitor.Snapshot `json:"payload"`
 }
@@ -85,7 +85,7 @@ func (s *Store) append(serverID string, agentID string, applicationID string, gr
 		ServerID:      serverID,
 		AgentID:       agentID,
 		ApplicationID: applicationID,
-		ApprovalID:       grantID,
+		ApprovalID:    grantID,
 		Timestamp:     snapshot.Timestamp.UTC(),
 		Payload:       snapshot,
 	}
