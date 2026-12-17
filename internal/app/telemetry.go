@@ -382,7 +382,6 @@ func (a *App) deliverTelemetry(
 	return nil
 }
 
-
 func buildApplicationHTTPMetricInputs(
 	metricsData json.RawMessage,
 	observedAt time.Time,
