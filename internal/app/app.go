@@ -197,7 +197,7 @@ func (a *App) runControlPoll(ctx context.Context, store *state.Store, agentState
 				a.logger.Error("Unable to reload local state for Runtime Activation Gate; monitoring remains disabled", "error", stateErr)
 			} else {
 				serverMetricsAllowed, gateDecisions := a.evaluateRuntimeGates(latestState, pollData, time.Now().UTC())
-				if err := a.publishBridgeHandoff(store, &latestState, pollData, gateDecisions); err != nil {
+				if err := a.publishBridgeHandoff(&latestState, pollData, gateDecisions); err != nil {
 					a.logger.Warn("Bridge local handoff remains pending; Bridge authorization will fail closed", "error", err)
 				}
 				a.collectApplicationMetrics(ctx, latestState, gateDecisions)
@@ -374,7 +374,6 @@ collectionLoop:
 			snapshot := a.applicationMetrics.Collect(
 				ctx,
 				application.Endpoint,
-				application.ApplicationCredential,
 				capabilities,
 				now,
 			)

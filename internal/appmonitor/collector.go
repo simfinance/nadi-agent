@@ -97,7 +97,6 @@ func NewCollector(timeout time.Duration) *Collector {
 func (c *Collector) Collect(
 	ctx context.Context,
 	baseURL string,
-	credential string,
 	capabilities []string,
 	now time.Time,
 ) Snapshot {
@@ -142,21 +141,21 @@ func (c *Collector) Collect(
 	}
 
 	if hasCapability(capabilities, CapabilityApplicationMetrics) {
-		snapshot.Health = c.get(ctx, baseURL, credential, "health", now)
-		snapshot.Info = c.get(ctx, baseURL, credential, "info", now)
-		snapshot.Metrics = c.get(ctx, baseURL, credential, "metrics", now)
+		snapshot.Health = c.get(ctx, baseURL, "health", now)
+		snapshot.Info = c.get(ctx, baseURL, "info", now)
+		snapshot.Metrics = c.get(ctx, baseURL, "metrics", now)
 	}
 	if hasCapability(capabilities, CapabilityDatabaseMonitoring) {
-		snapshot.Database = c.get(ctx, baseURL, credential, "database", now)
+		snapshot.Database = c.get(ctx, baseURL, "database", now)
 	}
 	if hasCapability(capabilities, CapabilityApplicationLogs) {
-		snapshot.Logs = c.get(ctx, baseURL, credential, "logs/application", now)
+		snapshot.Logs = c.get(ctx, baseURL, "logs/application", now)
 	}
 	if hasCapability(capabilities, CapabilityQueueMonitoring) {
-		snapshot.Queue = c.get(ctx, baseURL, credential, "queue", now)
+		snapshot.Queue = c.get(ctx, baseURL, "queue", now)
 	}
 	if hasCapability(capabilities, CapabilitySchedulerMonitoring) {
-		snapshot.Scheduler = c.get(ctx, baseURL, credential, "scheduler", now)
+		snapshot.Scheduler = c.get(ctx, baseURL, "scheduler", now)
 	}
 	return snapshot
 }
@@ -164,7 +163,6 @@ func (c *Collector) Collect(
 func (c *Collector) get(
 	ctx context.Context,
 	baseURL string,
-	credential string,
 	endpoint string,
 	now time.Time,
 ) EndpointResult {

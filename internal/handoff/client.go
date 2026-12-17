@@ -33,19 +33,11 @@ type ActivationStateRequest struct {
 	ValidUntil        string   `json:"valid_until"`
 }
 
-type CredentialRequest struct {
-	ProtocolVersion int    `json:"protocol_version"`
-	Operation       string `json:"operation"`
-	ApplicationID   string `json:"application_id"`
-	ApplicationKey  string `json:"application_key"`
-	Credential      string `json:"credential"`
-}
 
 type Response struct {
 	ProtocolVersion   int    `json:"protocol_version"`
 	Success           bool   `json:"success"`
 	ApplicationID     string `json:"application_id"`
-	CredentialVersion int    `json:"credential_version,omitempty"`
 	ErrorCode         string `json:"error_code,omitempty"`
 }
 
@@ -84,16 +76,6 @@ func (c *Client) PublishActivationState(request ActivationStateRequest) error {
 	return c.exchange(request, request.ApplicationID)
 }
 
-func (c *Client) PublishApplicationCredential(request CredentialRequest) error {
-	request.ProtocolVersion = 1
-	request.Operation = "publish_application_credential"
-
-	if request.ApplicationID == "" || request.ApplicationKey == "" || request.Credential == "" {
-		return errors.New("application identity and credential are required")
-	}
-
-	return c.exchange(request, request.ApplicationID)
-}
 
 func (c *Client) exchange(request any, expectedApplicationID string) error {
 	payload, err := json.Marshal(request)

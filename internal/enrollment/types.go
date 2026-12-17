@@ -45,8 +45,6 @@ type ResponseData struct {
 	AgentID                  string                `json:"agent_id"`
 	AgentInstanceID          string                `json:"agent_instance_id"`
 	AgentStatus              string                `json:"agent_status"`
-	AgentCredential          string                `json:"agent_credential"`
-	AgentCredentialExpiresAt string                `json:"agent_credential_expires_at"`
 	Control                  ControlInfo           `json:"control"`
 	Applications             []ApplicationResponse `json:"applications"`
 }
@@ -66,5 +64,4 @@ type ApplicationResponse struct {
 	ActivationStatus      string `json:"activation_status"`
 	MonitoringStatus      string `json:"monitoring_status"`
 	Endpoint              string `json:"endpoint"`
-	ApplicationCredential string `json:"application_credential"`
 }

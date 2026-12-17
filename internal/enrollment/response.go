@@ -77,7 +77,6 @@ func ApplyResponse(current state.State, response Response, expected []Applicatio
 			ActivationStatus:      application.ActivationStatus,
 			MonitoringStatus:      application.MonitoringStatus,
 			Endpoint:              application.Endpoint,
-			ApplicationCredential: application.ApplicationCredential,
 		})
 	}
 

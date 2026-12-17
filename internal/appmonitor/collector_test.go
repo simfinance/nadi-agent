@@ -183,7 +183,6 @@ func TestCollectApplicationLogsUsesExistingBridgeSummaryEndpoint(t *testing.T) {
 	snapshot := collector.Collect(
 		context.Background(),
 		server.URL+"/_nadi/v1",
-		"app-credential",
 		[]string{CapabilityApplicationLogs},
 		time.Now(),
 	)

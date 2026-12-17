@@ -12,7 +12,6 @@ import (
 )
 
 func (a *App) publishBridgeHandoff(
-	store *state.Store,
 	current *state.State,
 	pollData control.PollData,
 	decisions map[string]activation.GateDecision,
@@ -27,29 +26,9 @@ func (a *App) publishBridgeHandoff(
 	}
 
 	var handoffErrors []error
-	changed := false
 
 	for index := range current.Applications {
 		application := &current.Applications[index]
-
-		if !application.BridgeCredentialPublished && application.ApplicationCredential != "" {
-			credentialRequest := handoff.CredentialRequest{
-				ApplicationID:  application.ApplicationID,
-				ApplicationKey: application.ApplicationKey,
-				Credential:     application.ApplicationCredential,
-			}
-
-			if err := a.handoffClient.PublishApplicationCredential(credentialRequest); err != nil {
-				handoffErrors = append(handoffErrors, fmt.Errorf(
-					"publish Bridge credential for application %s: %w",
-					application.ApplicationID,
-					err,
-				))
-			} else {
-				application.BridgeCredentialPublished = true
-				changed = true
-			}
-		}
 
 		decision := decisions[application.ApplicationID]
 		observedAt := time.Now().UTC()
@@ -79,11 +58,6 @@ func (a *App) publishBridgeHandoff(
 		}
 	}
 
-	if changed {
-		if err := store.Save(*current); err != nil {
-			handoffErrors = append(handoffErrors, fmt.Errorf("persist Bridge credential handoff status: %w", err))
-		}
-	}
 
 	return errors.Join(handoffErrors...)
 }

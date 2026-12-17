@@ -31,7 +31,6 @@ func TestWriteEnrollmentSummaryOmitsCredentialMaterial(t *testing.T) {
 				ApplicationName:       "Example",
 				Environment:           "production",
 				RegistrationID:        "registration-1",
-				ApplicationCredential: "application-secret-must-not-be-exported",
 			},
 		},
 	}
@@ -62,8 +61,8 @@ func TestWriteEnrollmentSummaryOmitsCredentialMaterial(t *testing.T) {
 		t.Fatal("enrollment summary exposed the Agent credential")
 	}
 
-	if strings.Contains(encoded, "application-secret-must-not-be-exported") {
-		t.Fatal("enrollment summary exposed an application credential")
+	if strings.Contains(encoded, "credential") {
+		t.Fatal("enrollment summary exposed credential material")
 	}
 
 	var summary EnrollmentSummary
