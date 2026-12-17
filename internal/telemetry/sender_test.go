@@ -237,7 +237,9 @@ func TestRequiredCapabilityMatchesCentralV11StreamMatrix(t *testing.T) {
 		"nginx_metrics":        "server_metrics",
 		"nginx_vhost_metrics":  "server_metrics",
 		"nginx_error_logs":     "system_logs",
-		"application_metrics":  "application_metrics",
+		"application_metrics":       "application_metrics",
+		"application_http_requests": "application_metrics",
+		"application_http_errors":   "application_metrics",
 		"application_logs":     "application_logs",
 		"database_metrics":     "database_monitoring",
 		"database_connections": "database_monitoring",
@@ -258,8 +260,6 @@ func TestRequiredCapabilityMatchesCentralV11StreamMatrix(t *testing.T) {
 		"nginx_access_logs",
 		"application_events",
 		"nginx_http_requests",
-		"application_http_requests",
-		"application_http_errors",
 	} {
 		if _, found := RequiredCapability(stream); found {
 			t.Fatalf("legacy stream %q must not be allowed", stream)

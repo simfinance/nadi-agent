@@ -329,7 +329,15 @@ func TestBuildBridgeApplicationConfigurationsAllowsNoCentralSourceIPAllowlist(t 
 		t.Fatalf("empty Central source-IP allowlist must be accepted: %v", err)
 	}
 
-	if len(configurations) != 1 || len(configurations[0].AllowedIPs) != 0 {
-		t.Fatalf("expected one application configuration without an IP allowlist, got %#v", configurations)
+	if len(configurations) != 1 {
+		t.Fatalf("expected one application configuration, got %#v", configurations)
+	}
+
+	var configuration bridgeApplicationConfiguration
+	if err := json.Unmarshal(configurations[0].Content, &configuration); err != nil {
+		t.Fatalf("decode application configuration: %v", err)
+	}
+	if len(configuration.AllowedIPs) != 0 {
+		t.Fatalf("expected application configuration without an IP allowlist, got %#v", configuration.AllowedIPs)
 	}
 }

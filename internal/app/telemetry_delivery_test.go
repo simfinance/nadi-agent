@@ -151,12 +151,34 @@ func TestDeliverTelemetryAcknowledgesServerAndApplicationSpoolsAfterCentralACK(t
 
 		switch requestCount {
 		case 1:
-			if len(batch.Records) != 1 ||
-				batch.Records[0].Stream != "server_metrics" ||
-				batch.Records[0].ApplicationID != nil {
-				t.Errorf("server telemetry must be server-scoped and omit application_id: %#v", batch.Records)
+			expectedStreams := map[string]bool{
+				"server_metrics": false,
+				"nginx_metrics":  false,
+			}
+			if len(batch.Records) != len(expectedStreams) {
+				t.Errorf("expected server and Nginx telemetry streams: %#v", batch.Records)
 				writer.WriteHeader(http.StatusBadRequest)
 				return
+			}
+			for _, record := range batch.Records {
+				if record.ApplicationID != nil {
+					t.Errorf("server telemetry must omit application_id: %#v", record)
+					writer.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				if _, found := expectedStreams[record.Stream]; !found {
+					t.Errorf("unexpected server telemetry stream %q", record.Stream)
+					writer.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				expectedStreams[record.Stream] = true
+			}
+			for stream, found := range expectedStreams {
+				if !found {
+					t.Errorf("server telemetry stream %q was not delivered", stream)
+					writer.WriteHeader(http.StatusBadRequest)
+					return
+				}
 			}
 		case 2:
 			expectedStreams := map[string]bool{
@@ -341,7 +363,7 @@ func TestDeliverTelemetryRetainsLocalSpoolsWhenCentralACKIsInvalid(t *testing.T)
 	if pendingErr != nil {
 		t.Fatalf("inspect pending sender batch: %v", pendingErr)
 	}
-	if !hasPending || len(pendingSources) != 1 {
+	if !hasPending || len(pendingSources) != 2 {
 		t.Fatalf("invalid ACK must leave the pending batch and source intact: %#v", pendingSources)
 	}
 }
