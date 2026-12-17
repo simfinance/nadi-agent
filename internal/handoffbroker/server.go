@@ -473,8 +473,10 @@ func validateActivationRequest(request Request, now time.Time) error {
 	}
 
 	if request.ActivationState == "active" {
+		if !request.MonitoringEnabled || len(request.Capabilities) == 0 {
 			return errors.New("active assertion requires monitoring and capabilities")
 		}
+	} else if request.MonitoringEnabled || len(request.Capabilities) != 0 {
 		return errors.New("inactive assertion must not enable monitoring capabilities")
 	}
 
@@ -691,7 +693,6 @@ func decodeRequest(content []byte) (Request, error) {
 	case "publish_activation_state":
 		allowedFields["activation_state"] = struct{}{}
 		allowedFields["monitoring_enabled"] = struct{}{}
-		allowedFields["grant_acknowledged"] = struct{}{}
 		allowedFields["capabilities"] = struct{}{}
 		allowedFields["observed_at"] = struct{}{}
 		allowedFields["valid_until"] = struct{}{}
