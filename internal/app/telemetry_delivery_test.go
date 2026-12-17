@@ -466,3 +466,97 @@ func newTelemetryDeliveryTestAgent(
 
 	return agent, agentState, decisions
 }
+
+func TestBuildApplicationEventInputsNormalizesBoundedApplicationEvents(t *testing.T) {
+	observedAt := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	record := appspool.Record{
+		ApplicationID: telemetryTestApplicationID,
+		Timestamp:     observedAt,
+		Payload: appmonitor.Snapshot{
+			Events: appmonitor.EndpointResult{
+				Status: appmonitor.StatusAvailable,
+				Data: json.RawMessage(`{
+					"status":"available",
+					"events":[
+						{
+							"timestamp":"2026-12-17T09:59:58Z",
+							"event_type":"application_exception",
+							"severity":"error"
+						}
+					],
+					"dropped_total":2
+				}`),
+			},
+		},
+	}
+	source := telemetry.Source{
+		Kind:          "application",
+		ApplicationID: telemetryTestApplicationID,
+		ApprovalID:    "admin-approved",
+		EventID:       "application-event-1",
+	}
+
+	inputs, err := buildApplicationEventInputs(record, source)
+	if err != nil {
+		t.Fatalf("build application event inputs: %v", err)
+	}
+	if len(inputs) != 2 {
+		t.Fatalf("expected the application event and dropped-event summary, got %d", len(inputs))
+	}
+
+	for _, input := range inputs {
+		if input.Stream != "application_events" {
+			t.Fatalf("unexpected application event stream %q", input.Stream)
+		}
+		if input.ApplicationID == nil || *input.ApplicationID != telemetryTestApplicationID {
+			t.Fatalf("application event lost its application scope: %#v", input)
+		}
+
+		var payload map[string]any
+		if err := json.Unmarshal(input.Data, &payload); err != nil {
+			t.Fatalf("decode normalized application event: %v", err)
+		}
+		if _, exists := payload["message"]; !exists {
+			t.Fatal("normalized application event must contain a generic message")
+		}
+		contextFields, ok := payload["context"].(map[string]any)
+		if !ok || contextFields["event_type"] == nil {
+			t.Fatalf("normalized application event has no event type: %#v", payload)
+		}
+		if _, exists := contextFields["exception_message"]; exists {
+			t.Fatal("application event must not expose exception messages")
+		}
+	}
+}
+
+func TestBuildApplicationEventInputsRejectsUnknownEventTypes(t *testing.T) {
+	record := appspool.Record{
+		ApplicationID: telemetryTestApplicationID,
+		Timestamp:     time.Now().UTC(),
+		Payload: appmonitor.Snapshot{
+			Events: appmonitor.EndpointResult{
+				Status: appmonitor.StatusAvailable,
+				Data: json.RawMessage(`{
+					"status":"available",
+					"events":[
+						{
+							"timestamp":"2026-12-17T09:59:58Z",
+							"event_type":"customer_email",
+							"severity":"error"
+						}
+					],
+					"dropped_total":0
+				}`),
+			},
+		},
+	}
+
+	if _, err := buildApplicationEventInputs(record, telemetry.Source{
+		Kind:          "application",
+		ApplicationID: telemetryTestApplicationID,
+		ApprovalID:    "admin-approved",
+		EventID:       "application-event-2",
+	}); err == nil {
+		t.Fatal("unknown application event types must be rejected")
+	}
+}
