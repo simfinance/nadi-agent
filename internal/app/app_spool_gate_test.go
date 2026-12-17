@@ -19,15 +19,15 @@ func TestCollectApplicationMetricsClearsSpoolWhenActivationGateCloses(t *testing
 		t.Fatalf("open application spool: %v", err)
 	}
 
-	_, err = store.AppendForGrant(
+	_, err = store.AppendForApproval(
 		"server-1",
 		"agent-1",
 		"app-1",
-		"grant-previous",
+		"approval-previous",
 		appmonitor.Snapshot{Timestamp: time.Now().UTC()},
 	)
 	if err != nil {
-		t.Fatalf("append previous-grant telemetry: %v", err)
+		t.Fatalf("append previous-approval telemetry: %v", err)
 	}
 
 	agent := &App{
@@ -53,6 +53,6 @@ func TestCollectApplicationMetricsClearsSpoolWhenActivationGateCloses(t *testing
 		t.Fatalf("read application spool after gate closure: %v", err)
 	}
 	if len(records) != 0 {
-		t.Fatalf("application telemetry remained after activation gate closure: %#v", records)
+		t.Fatalf("application telemetry remained after approval gate closure: %#v", records)
 	}
 }
