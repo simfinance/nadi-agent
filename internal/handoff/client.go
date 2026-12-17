@@ -22,9 +22,9 @@ type Client struct {
 }
 
 type ActivationStateRequest struct {
-	ProtocolVersion int      `json:"protocol_version"`
+	ProtocolVersion   int      `json:"protocol_version"`
 	Operation         string   `json:"operation"`
-	ApplicationID   string   `json:"application_id"`
+	ApplicationID     string   `json:"application_id"`
 	ApplicationKey    string   `json:"application_key"`
 	ActivationState   string   `json:"activation_state"`
 	MonitoringEnabled bool     `json:"monitoring_enabled"`

@@ -22,15 +22,15 @@ type PendingEnrollment struct {
 }
 
 type EnrolledApplication struct {
-	ApplicationID             string `json:"application_id"`
-	ApplicationKey            string `json:"application_key"`
-	ApplicationName           string `json:"application_name"`
-	Environment               string `json:"environment"`
-	RegistrationID            string `json:"registration_id"`
-	RegistrationStatus        string `json:"registration_status"`
-	ActivationStatus          string `json:"activation_status"`
-	MonitoringStatus          string `json:"monitoring_status"`
-	Endpoint                  string `json:"endpoint"`
+	ApplicationID      string `json:"application_id"`
+	ApplicationKey     string `json:"application_key"`
+	ApplicationName    string `json:"application_name"`
+	Environment        string `json:"environment"`
+	RegistrationID     string `json:"registration_id"`
+	RegistrationStatus string `json:"registration_status"`
+	ActivationStatus   string `json:"activation_status"`
+	MonitoringStatus   string `json:"monitoring_status"`
+	Endpoint           string `json:"endpoint"`
 }
 
 type State struct {
