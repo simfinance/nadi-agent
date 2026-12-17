@@ -306,7 +306,7 @@ func testBridgeApplicationConfiguration() handoffbroker.Config {
 	}
 }
 
-func TestBuildBridgeApplicationConfigurationsRejectsMissingAllowlist(t *testing.T) {
+func TestBuildBridgeApplicationConfigurationsAllowsNoCentralSourceIPAllowlist(t *testing.T) {
 	config := handoffbroker.Config{
 		SchemaVersion: 1,
 		AgentUID:      900,
@@ -324,7 +324,12 @@ func TestBuildBridgeApplicationConfigurationsRejectsMissingAllowlist(t *testing.
 		},
 	}
 
-	if _, err := BuildBridgeApplicationConfigurations(config, nil); err == nil {
-		t.Fatal("empty Central source-IP allowlist must fail closed")
+	configurations, err := BuildBridgeApplicationConfigurations(config, nil)
+	if err != nil {
+		t.Fatalf("empty Central source-IP allowlist must be accepted: %v", err)
+	}
+
+	if len(configurations) != 1 || len(configurations[0].AllowedIPs) != 0 {
+		t.Fatalf("expected one application configuration without an IP allowlist, got %#v", configurations)
 	}
 }
