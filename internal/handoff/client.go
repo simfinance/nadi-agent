@@ -22,9 +22,9 @@ type Client struct {
 }
 
 type ActivationStateRequest struct {
-	ProtocolVersion   int      `json:"protocol_version"`
+	ProtocolVersion int      `json:"protocol_version"`
 	Operation         string   `json:"operation"`
-	ApplicationID     string   `json:"application_id"`
+	ApplicationID   string   `json:"application_id"`
 	ApplicationKey    string   `json:"application_key"`
 	ActivationState   string   `json:"activation_state"`
 	MonitoringEnabled bool     `json:"monitoring_enabled"`
@@ -33,12 +33,11 @@ type ActivationStateRequest struct {
 	ValidUntil        string   `json:"valid_until"`
 }
 
-
 type Response struct {
 	ProtocolVersion   int    `json:"protocol_version"`
-	Success           bool   `json:"success"`
+	Success         bool   `json:"success"`
 	ApplicationID     string `json:"application_id"`
-	ErrorCode         string `json:"error_code,omitempty"`
+	ErrorCode       string `json:"error_code,omitempty"`
 }
 
 func NewClient(socketPath string, timeout time.Duration) (*Client, error) {
@@ -75,7 +74,6 @@ func (c *Client) PublishActivationState(request ActivationStateRequest) error {
 
 	return c.exchange(request, request.ApplicationID)
 }
-
 
 func (c *Client) exchange(request any, expectedApplicationID string) error {
 	payload, err := json.Marshal(request)

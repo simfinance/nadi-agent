@@ -26,11 +26,11 @@ func TestWriteEnrollmentSummaryOmitsCredentialMaterial(t *testing.T) {
 		CreatedAt:        time.Now().UTC(),
 		Applications: []state.EnrolledApplication{
 			{
-				ApplicationID:         "application-1",
-				ApplicationKey:        "application-key-1",
-				ApplicationName:       "Example",
-				Environment:           "production",
-				RegistrationID:        "registration-1",
+				ApplicationID:   "application-1",
+				ApplicationKey:  "application-key-1",
+				ApplicationName: "Example",
+				Environment:     "production",
+				RegistrationID:  "registration-1",
 			},
 		},
 	}

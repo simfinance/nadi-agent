@@ -58,7 +58,6 @@ func (a *App) publishBridgeHandoff(
 		}
 	}
 
-
 	return errors.Join(handoffErrors...)
 }
 

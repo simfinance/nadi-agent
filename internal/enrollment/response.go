@@ -68,15 +68,15 @@ func ApplyResponse(current state.State, response Response, expected []Applicatio
 		}
 
 		applications = append(applications, state.EnrolledApplication{
-			ApplicationID:         application.ApplicationID,
-			ApplicationKey:        application.ApplicationKey,
-			ApplicationName:       application.ApplicationName,
-			Environment:           application.Environment,
-			RegistrationID:        application.RegistrationID,
-			RegistrationStatus:    application.RegistrationStatus,
-			ActivationStatus:      application.ActivationStatus,
-			MonitoringStatus:      application.MonitoringStatus,
-			Endpoint:              application.Endpoint,
+			ApplicationID:      application.ApplicationID,
+			ApplicationKey:     application.ApplicationKey,
+			ApplicationName:    application.ApplicationName,
+			Environment:        application.Environment,
+			RegistrationID:     application.RegistrationID,
+			RegistrationStatus: application.RegistrationStatus,
+			ActivationStatus:   application.ActivationStatus,
+			MonitoringStatus:   application.MonitoringStatus,
+			Endpoint:           application.Endpoint,
 		})
 	}
 

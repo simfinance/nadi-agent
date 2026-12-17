@@ -41,12 +41,12 @@ type Response struct {
 }
 
 type ResponseData struct {
-	ServerID                 string                `json:"server_id"`
-	AgentID                  string                `json:"agent_id"`
-	AgentInstanceID          string                `json:"agent_instance_id"`
-	AgentStatus              string                `json:"agent_status"`
-	Control                  ControlInfo           `json:"control"`
-	Applications             []ApplicationResponse `json:"applications"`
+	ServerID        string                `json:"server_id"`
+	AgentID         string                `json:"agent_id"`
+	AgentInstanceID string                `json:"agent_instance_id"`
+	AgentStatus     string                `json:"agent_status"`
+	Control         ControlInfo           `json:"control"`
+	Applications    []ApplicationResponse `json:"applications"`
 }
 
 type ControlInfo struct {
@@ -55,13 +55,13 @@ type ControlInfo struct {
 }
 
 type ApplicationResponse struct {
-	ApplicationID         string `json:"application_id"`
-	ApplicationKey        string `json:"application_key"`
-	ApplicationName       string `json:"application_name"`
-	Environment           string `json:"environment"`
-	RegistrationID        string `json:"registration_id"`
-	RegistrationStatus    string `json:"registration_status"`
-	ActivationStatus      string `json:"activation_status"`
-	MonitoringStatus      string `json:"monitoring_status"`
-	Endpoint              string `json:"endpoint"`
+	ApplicationID      string `json:"application_id"`
+	ApplicationKey     string `json:"application_key"`
+	ApplicationName    string `json:"application_name"`
+	Environment        string `json:"environment"`
+	RegistrationID     string `json:"registration_id"`
+	RegistrationStatus string `json:"registration_status"`
+	ActivationStatus   string `json:"activation_status"`
+	MonitoringStatus   string `json:"monitoring_status"`
+	Endpoint           string `json:"endpoint"`
 }
