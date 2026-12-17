@@ -12,8 +12,6 @@ import (
 
 type Config struct {
 	CentralURL                string
-	AgentToken                string
-	EnrollmentToken           string
 	LogLevel                  string
 	PollInterval              time.Duration
 	HTTPTimeout               time.Duration
@@ -29,8 +27,6 @@ type Config struct {
 func Load() (Config, error) {
 	cfg := Config{
 		CentralURL:                strings.TrimRight(envOrDefault("NADI_CENTRAL_URL", "https://nadi.pesantrenalirsyad.org"), "/"),
-		AgentToken:                strings.TrimSpace(os.Getenv("NADI_AGENT_TOKEN")),
-		EnrollmentToken:           strings.TrimSpace(os.Getenv("NADI_ENROLLMENT_TOKEN")),
 		LogLevel:                  strings.ToLower(envOrDefault("NADI_LOG_LEVEL", "info")),
 		PollInterval:              30 * time.Second,
 		HTTPTimeout:               10 * time.Second,

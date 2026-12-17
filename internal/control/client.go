@@ -8,13 +8,12 @@ import (
 
 type Client struct {
 	BaseURL         string
-	Token           string
 	PollURL         string
 	AgentInstanceID string
 	HTTP            *http.Client
 }
 
-func NewClient(baseURL string, token string, timeout time.Duration) *Client {
+func NewClient(baseURL string, timeout time.Duration) *Client {
 	transport := &http.Transport{
 		Proxy: http.ProxyFromEnvironment,
 		DialContext: (&net.Dialer{
@@ -41,9 +40,6 @@ func NewClient(baseURL string, token string, timeout time.Duration) *Client {
 	}
 }
 
-func (c *Client) SetToken(token string) {
-	c.Token = token
-}
 
 func (c *Client) SetPollURL(pollURL string) {
 	c.PollURL = pollURL

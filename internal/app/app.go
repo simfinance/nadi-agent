@@ -52,7 +52,6 @@ func New(cfg config.Config, logger *slog.Logger) *App {
 		logger: logger,
 		controlHTTP: control.NewClient(
 			cfg.CentralURL,
-			cfg.AgentToken,
 			cfg.HTTPTimeout,
 		),
 		serverMetrics:      servermetrics.NewCollector(),

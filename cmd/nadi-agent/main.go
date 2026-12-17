@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 
 	"nadi-agent/internal/app"
@@ -35,12 +34,10 @@ func main() {
 	brokerConfigPath := flag.String("broker-config", "/etc/nadi/bridge-mappings.json", "Root-owned Bridge application mapping file")
 	brokerSocketPath := flag.String("broker-socket", "/run/nadi/credential-handoff.sock", "Fixed local handoff Unix socket")
 	verifyExistingIdentity := flag.Bool("verify-existing-identity-summary-stdout", false, "Verify persisted Agent identity and write a non-secret summary")
-	rotateCredential := flag.Bool("rotate-credential", false, "Retrieve and acknowledge a pending Agent credential rotation")
-	deliveryID := flag.String("delivery-id", "", "Central credential delivery ID to retrieve")
 	flag.Parse()
 
 	if *runHandoffBroker {
-		if *showVersion || *enroll || *manifestPath != "" || *enrollmentSummaryStdout || *verifyExistingIdentity || *rotateCredential || *deliveryID != "" {
+		if *showVersion || *enroll || *manifestPath != "" || *enrollmentSummaryStdout || *verifyExistingIdentity {
 			fmt.Fprintln(os.Stderr, "--handoff-broker cannot be combined with Agent CLI operations")
 			os.Exit(2)
 		}
@@ -76,23 +73,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	if *verifyExistingIdentity && (*showVersion || *enroll || *manifestPath != "" || *enrollmentSummaryStdout || *rotateCredential || *deliveryID != "") {
+	if *verifyExistingIdentity && (*showVersion || *enroll || *manifestPath != "" || *enrollmentSummaryStdout) {
 		fmt.Fprintln(os.Stderr, "--verify-existing-identity-summary-stdout cannot be combined with other Agent operations")
-		os.Exit(2)
-	}
-
-	if *rotateCredential && (*enroll || *manifestPath != "" || *enrollmentSummaryStdout || *verifyExistingIdentity) {
-		fmt.Fprintln(os.Stderr, "--rotate-credential cannot be combined with Enrollment options")
-		os.Exit(2)
-	}
-
-	if *rotateCredential && strings.TrimSpace(*deliveryID) == "" {
-		fmt.Fprintln(os.Stderr, "--rotate-credential requires --delivery-id")
-		os.Exit(2)
-	}
-
-	if !*rotateCredential && strings.TrimSpace(*deliveryID) != "" {
-		fmt.Fprintln(os.Stderr, "--delivery-id requires --rotate-credential")
 		os.Exit(2)
 	}
 
@@ -115,14 +97,6 @@ func main() {
 	if *verifyExistingIdentity {
 		if err := application.WriteVerifiedEnrollmentSummary(os.Stdout); err != nil {
 			logger.Error("Existing NADI Agent identity verification failed", "error", err)
-			os.Exit(1)
-		}
-		return
-	}
-
-	if *rotateCredential {
-		if err := application.RotateCredential(ctx, *deliveryID); err != nil {
-			logger.Error("NADI Agent credential rotation did not complete", "error", err)
 			os.Exit(1)
 		}
 		return

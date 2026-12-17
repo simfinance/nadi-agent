@@ -40,7 +40,7 @@ func TestPollSendsAgentIdentityPOSTAndDecodesResponse(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewClient(server.URL, "", 2*time.Second)
+	client := NewClient(server.URL, 2*time.Second)
 	client.SetAgentInstanceID("instance-123")
 	data, err := client.Poll(context.Background())
 	if err != nil {
@@ -59,7 +59,7 @@ func TestPollSendsAgentIdentityPOSTAndDecodesResponse(t *testing.T) {
 }
 
 func TestPollRejectsMissingAgentInstanceID(t *testing.T) {
-	client := NewClient("https://central.example.test", "", time.Second)
+	client := NewClient("https://central.example.test", time.Second)
 	if _, err := client.Poll(context.Background()); err == nil {
 		t.Fatal("expected missing Agent instance ID error")
 	}
@@ -71,7 +71,7 @@ func TestPollRejectsCentralHTTPError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewClient(server.URL, "", time.Second)
+	client := NewClient(server.URL, time.Second)
 	client.SetAgentInstanceID("instance-123")
 	_, err := client.Poll(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "HTTP 401") {
@@ -80,7 +80,7 @@ func TestPollRejectsCentralHTTPError(t *testing.T) {
 }
 
 func TestPollRejectsPollURLWithDifferentOrigin(t *testing.T) {
-	client := NewClient("https://central.example.test", "", time.Second)
+	client := NewClient("https://central.example.test", time.Second)
 	client.SetAgentInstanceID("instance-123")
 	client.SetPollURL("https://attacker.example.test/api/v1/nadi/agent/control/poll")
 
@@ -90,7 +90,7 @@ func TestPollRejectsPollURLWithDifferentOrigin(t *testing.T) {
 }
 
 func TestPollRejectsPollURLWithUserInformation(t *testing.T) {
-	client := NewClient("https://central.example.test", "", time.Second)
+	client := NewClient("https://central.example.test", time.Second)
 	client.SetAgentInstanceID("instance-123")
 	client.SetPollURL("https://user:password@central.example.test/api/v1/nadi/agent/control/poll")
 
@@ -112,7 +112,7 @@ func TestPollDoesNotFollowRedirects(t *testing.T) {
 	}))
 	defer source.Close()
 
-	client := NewClient(source.URL, "", time.Second)
+	client := NewClient(source.URL, time.Second)
 	client.SetAgentInstanceID("instance-123")
 	if _, err := client.Poll(context.Background()); err == nil || !strings.Contains(err.Error(), "HTTP 307") {
 		t.Fatalf("expected redirect response to be rejected, got: %v", err)
