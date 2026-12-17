@@ -47,7 +47,6 @@ func TestPublishActivationStateUsesVersionedUnixSocketProtocol(t *testing.T) {
 		ApplicationKey:    "stable-key",
 		ActivationState:   "active",
 		MonitoringEnabled: true,
-		GrantAcknowledged: true,
 		Capabilities:      []string{"application_metrics", "database_monitoring"},
 		ObservedAt:        now.Format(time.RFC3339),
 		ValidUntil:        now.Add(5 * time.Minute).Format(time.RFC3339),
