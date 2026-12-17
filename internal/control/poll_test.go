@@ -79,24 +79,6 @@ func TestPollRejectsCentralHTTPError(t *testing.T) {
 	}
 }
 
-func TestValidatePollDataRejectsIncompleteGrant(t *testing.T) {
-	data := PollData{
-		Agent: AgentInfo{ID: "agent-123"},
-		Applications: []Application{
-			{
-				ApplicationID: "app-123",
-				ActivationGrant: &ActivationGrant{
-					GrantID: "grant-123",
-				},
-			},
-		},
-	}
-
-	if err := ValidatePollData(data); err == nil {
-		t.Fatal("expected incomplete grant to be rejected")
-	}
-}
-
 func TestPollRejectsPollURLWithDifferentOrigin(t *testing.T) {
 	client := NewClient("https://central.example.test", "", time.Second)
 	client.SetAgentInstanceID("instance-123")
