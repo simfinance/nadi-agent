@@ -35,7 +35,6 @@ type EnrolledApplication struct {
 	BridgeCredentialPublished bool   `json:"bridge_credential_published,omitempty"`
 }
 
-
 type State struct {
 	SchemaVersion       int                   `json:"schema_version"`
 	AgentInstanceID     string                `json:"agent_instance_id"`
