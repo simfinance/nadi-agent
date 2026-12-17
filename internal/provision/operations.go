@@ -165,7 +165,7 @@ func validateProvisionOperationRequest(request ProvisionOperationRequest) error 
 					return errors.New("application base paths must not overlap")
 				}
 			}
-			seenKeys[application.ApplicationKey] = struct{}{}undefined
+			seenKeys[application.ApplicationKey] = struct{}{}
 			seenPaths = append(seenPaths, application.BasePath)
 		}
 	case "enroll_agent":
