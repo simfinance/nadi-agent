@@ -226,7 +226,7 @@ func TestValidateMonotonicObservationRejectsOlderUpdate(t *testing.T) {
 }
 
 func TestDecodeRequestRejectsCredentialFieldsOnActivationOperation(t *testing.T) {
-	payload := []byte(`{"protocol_version":1,"operation":"publish_activation_state","application_id":"00000000-0000-4000-8000-000000000001","application_key":"stable-key","activation_state":"unknown","monitoring_enabled":false,"grant_acknowledged":false,"capabilities":[],"observed_at":"2026-11-23T10:00:00Z","valid_until":"2026-11-23T10:05:00Z","credential":"unexpected"}`)
+	payload := []byte(`{"protocol_version":1,"operation":"publish_activation_state","application_id":"00000000-0000-4000-8000-000000000001","application_key":"stable-key","activation_state":"unknown","monitoring_enabled":false,"capabilities":[],"observed_at":"2026-11-23T10:00:00Z","valid_until":"2026-11-23T10:05:00Z","credential":"unexpected"}`)
 
 	if _, err := decodeRequest(payload); err == nil {
 		t.Fatal("credential field must not be accepted on activation operation")
@@ -234,7 +234,7 @@ func TestDecodeRequestRejectsCredentialFieldsOnActivationOperation(t *testing.T)
 }
 
 func TestDecodeRequestRequiresExplicitCapabilitiesArray(t *testing.T) {
-	payload := []byte(`{"protocol_version":1,"operation":"publish_activation_state","application_id":"00000000-0000-4000-8000-000000000001","application_key":"stable-key","activation_state":"unknown","monitoring_enabled":false,"grant_acknowledged":false,"observed_at":"2026-11-23T10:00:00Z","valid_until":"2026-11-23T10:05:00Z"}`)
+	payload := []byte(`{"protocol_version":1,"operation":"publish_activation_state","application_id":"00000000-0000-4000-8000-000000000001","application_key":"stable-key","activation_state":"unknown","monitoring_enabled":false,"observed_at":"2026-11-23T10:00:00Z","valid_until":"2026-11-23T10:05:00Z"}`)
 
 	if _, err := decodeRequest(payload); err == nil {
 		t.Fatal("activation request must include the capabilities array")
