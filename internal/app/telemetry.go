@@ -86,6 +86,21 @@ func (a *App) deliverTelemetry(
 						EventID: record.EventID,
 					},
 				})
+
+				nginxData, err := json.Marshal(record.Payload.Nginx)
+				if err != nil {
+					return fmt.Errorf("encode Nginx metrics snapshot: %w", err)
+				}
+				inputs = append(inputs, telemetry.InputRecord{
+					Stream:      "nginx_metrics",
+					ObservedAt:  record.Timestamp,
+					CollectedAt: record.Timestamp,
+					Data:        nginxData,
+					Source: telemetry.Source{
+						Kind:    "server",
+						EventID: record.EventID,
+					},
+				})
 			case "nginx_error_logs":
 				if !serverLogsAllowed {
 					continue
@@ -190,6 +205,17 @@ func (a *App) deliverTelemetry(
 					Data:          data,
 					Source:        source,
 				})
+
+				httpMetricInputs, err := buildApplicationHTTPMetricInputs(
+					record.Payload.Metrics.Data,
+					record.Timestamp,
+					applicationID,
+					source,
+				)
+				if err != nil {
+					return fmt.Errorf("build application HTTP telemetry for %s: %w", application.ApplicationID, err)
+				}
+				inputs = append(inputs, httpMetricInputs...)
 			}
 
 			if hasCapability(decision.Capabilities, appmonitor.CapabilityDatabaseMonitoring) &&
@@ -218,6 +244,21 @@ func (a *App) deliverTelemetry(
 					Data:          append(json.RawMessage(nil), record.Payload.Queue.Data...),
 					Source:        source,
 				})
+
+				queueJobData, err := extractAvailableMetricGroup(record.Payload.Queue.Data, "job_metrics")
+				if err != nil {
+					return fmt.Errorf("extract queue job metrics for %s: %w", application.ApplicationID, err)
+				}
+				if len(queueJobData) > 0 {
+					inputs = append(inputs, telemetry.InputRecord{
+						Stream:        "queue_jobs",
+						ObservedAt:    record.Timestamp,
+						CollectedAt:   record.Timestamp,
+						ApplicationID: &applicationID,
+						Data:          queueJobData,
+						Source:        source,
+					})
+				}
 			}
 
 			if hasCapability(decision.Capabilities, appmonitor.CapabilitySchedulerMonitoring) &&
@@ -231,6 +272,21 @@ func (a *App) deliverTelemetry(
 					Data:          append(json.RawMessage(nil), record.Payload.Scheduler.Data...),
 					Source:        source,
 				})
+
+				schedulerEventData, err := extractAvailableMetricGroup(record.Payload.Scheduler.Data, "task_metrics")
+				if err != nil {
+					return fmt.Errorf("extract scheduler event metrics for %s: %w", application.ApplicationID, err)
+				}
+				if len(schedulerEventData) > 0 {
+					inputs = append(inputs, telemetry.InputRecord{
+						Stream:        "scheduler_events",
+						ObservedAt:    record.Timestamp,
+						CollectedAt:   record.Timestamp,
+						ApplicationID: &applicationID,
+						Data:          schedulerEventData,
+						Source:        source,
+					})
+				}
 			}
 
 			if a.config.LogTelemetryEnabled &&
@@ -323,6 +379,126 @@ func (a *App) deliverTelemetry(
 		"quarantine_status_counts", quarantineStatuses,
 	)
 	return nil
+}
+
+
+func buildApplicationHTTPMetricInputs(
+	metricsData json.RawMessage,
+	observedAt time.Time,
+	applicationID string,
+	source telemetry.Source,
+) ([]telemetry.InputRecord, error) {
+	if len(metricsData) == 0 {
+		return nil, nil
+	}
+
+	var payload struct {
+		Metrics struct {
+			Application struct {
+				Metrics map[string]json.RawMessage `json:"metrics"`
+			} `json:"application"`
+		} `json:"metrics"`
+	}
+
+	if err := json.Unmarshal(metricsData, &payload); err != nil {
+		return nil, fmt.Errorf("decode application metrics payload: %w", err)
+	}
+
+	requestMetrics := selectMetricValues(payload.Metrics.Application.Metrics, []string{
+		"http_requests_total",
+		"http_response_time_ms_count",
+		"http_response_time_ms_sum",
+		"http_response_time_ms_max",
+	})
+	errorMetrics := selectMetricValues(payload.Metrics.Application.Metrics, []string{
+		"http_4xx_total",
+		"http_5xx_total",
+	})
+
+	inputs := make([]telemetry.InputRecord, 0, 2)
+
+	if len(requestMetrics) > 0 {
+		data, err := json.Marshal(map[string]any{
+			"metrics": requestMetrics,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("encode application HTTP request metrics: %w", err)
+		}
+
+		metricSet := "http_requests"
+		inputs = append(inputs, telemetry.InputRecord{
+			Stream:        "application_http_requests",
+			ObservedAt:    observedAt,
+			CollectedAt:   observedAt,
+			ApplicationID: &applicationID,
+			MetricSet:     &metricSet,
+			Data:          data,
+			Source:        source,
+		})
+	}
+
+	if len(errorMetrics) > 0 {
+		data, err := json.Marshal(map[string]any{
+			"metrics": errorMetrics,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("encode application HTTP error metrics: %w", err)
+		}
+
+		metricSet := "http_errors"
+		inputs = append(inputs, telemetry.InputRecord{
+			Stream:        "application_http_errors",
+			ObservedAt:    observedAt,
+			CollectedAt:   observedAt,
+			ApplicationID: &applicationID,
+			MetricSet:     &metricSet,
+			Data:          data,
+			Source:        source,
+		})
+	}
+
+	return inputs, nil
+}
+
+func extractAvailableMetricGroup(data json.RawMessage, key string) (json.RawMessage, error) {
+	if len(data) == 0 {
+		return nil, nil
+	}
+
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal(data, &payload); err != nil {
+		return nil, fmt.Errorf("decode monitoring payload: %w", err)
+	}
+
+	rawGroup := payload[key]
+	if len(rawGroup) == 0 || string(rawGroup) == "null" {
+		return nil, nil
+	}
+
+	var group struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(rawGroup, &group); err != nil {
+		return nil, fmt.Errorf("decode metric group status: %w", err)
+	}
+
+	if group.Status != "available" {
+		return nil, nil
+	}
+
+	return append(json.RawMessage(nil), rawGroup...), nil
+}
+
+func selectMetricValues(metrics map[string]json.RawMessage, keys []string) map[string]json.RawMessage {
+	selected := make(map[string]json.RawMessage, len(keys))
+
+	for _, key := range keys {
+		if value, exists := metrics[key]; exists {
+			selected[key] = append(json.RawMessage(nil), value...)
+		}
+	}
+
+	return selected
 }
 
 func buildDatabaseTelemetryInputs(
