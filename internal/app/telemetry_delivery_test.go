@@ -48,13 +48,12 @@ func TestDeliverTelemetryPurgesPendingBatchWhenApprovalChanges(t *testing.T) {
 	}
 
 	applicationID := telemetryTestApplicationID
-	oldGrantContext, stopOldGrant := context.WithCancel(context.Background())
-	cancel = stopOldGrant
+	oldApprovalContext, stopOldApproval := context.WithCancel(context.Background())
+	cancel = stopOldApproval
 	_, sendErr := sender.Send(
-		oldGrantContext,
+		oldApprovalContext,
 		"central-agent-1",
 		telemetryTestInstanceID,
-		"test-agent-credential",
 		[]telemetry.InputRecord{{
 			Stream:        "application_metrics",
 			ObservedAt:    time.Now().UTC(),
@@ -69,7 +68,7 @@ func TestDeliverTelemetryPurgesPendingBatchWhenApprovalChanges(t *testing.T) {
 			},
 		}},
 	)
-	stopOldGrant()
+	stopOldApproval()
 	if sendErr == nil {
 		t.Fatal("expected interrupted delivery to retain a pending batch")
 	}
