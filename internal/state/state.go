@@ -36,14 +36,6 @@ type EnrolledApplication struct {
 	BridgeCredentialPublished bool   `json:"bridge_credential_published,omitempty"`
 }
 
-	DeliveryID         string    `json:"delivery_id"`
-	CredentialID       string    `json:"credential_id"`
-	PreviousCredential string    `json:"previous_credential"`
-	NewCredential      string    `json:"new_credential"`
-	ExpiresAt          time.Time `json:"expires_at"`
-	AckStarted         bool      `json:"ack_started"`
-	KeyVersion         int       `json:"key_version,omitempty"`
-}
 
 type State struct {
 	SchemaVersion             int                   `json:"schema_version"`
