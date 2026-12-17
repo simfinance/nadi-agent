@@ -45,7 +45,7 @@ func (a *App) deliverTelemetry(
 					(source.Stream == "application_logs" && !a.config.LogTelemetryEnabled) ||
 					!applicationStreamAllowed(decisions, source.ApplicationID, source.Stream)) {
 				if err := a.telemetrySender.PurgePending(); err != nil {
-					return fmt.Errorf("purge pending application telemetry after activation grant changed or capability gate closed: %w", err)
+					return fmt.Errorf("purge pending application telemetry after Central approval state changed or capability gate closed: %w", err)
 				}
 				return nil
 			}
@@ -173,9 +173,9 @@ func (a *App) deliverTelemetry(
 		for _, record := range applicationRecords {
 			if record.ApprovalID == "" || record.ApprovalID != decision.ApprovalID {
 				if err := a.applicationSpool.Clear(application.ApplicationID); err != nil {
-					return fmt.Errorf("purge application telemetry after Activation Grant mismatch for %s: %w", application.ApplicationID, err)
+					return fmt.Errorf("purge application telemetry after Central approval state mismatch for %s: %w", application.ApplicationID, err)
 				}
-				return fmt.Errorf("application telemetry for %s belongs to a different Activation Grant and was discarded", application.ApplicationID)
+				return fmt.Errorf("application telemetry for %s belongs to a different Central approval state and was discarded", application.ApplicationID)
 			}
 
 			inputCountBefore := len(inputs)

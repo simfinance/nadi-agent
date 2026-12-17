@@ -64,7 +64,7 @@ func TestDeliverTelemetryPurgesPendingBatchWhenApprovalChanges(t *testing.T) {
 				Kind:          "application",
 				ApplicationID: applicationID,
 				ApprovalID:    "approval-old",
-				EventID:       "event-old-grant",
+				EventID:       "event-old-approval",
 			},
 		}},
 	)

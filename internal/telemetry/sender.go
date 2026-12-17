@@ -421,7 +421,7 @@ func (s *Sender) PurgePending() error {
 	}
 
 	if err := s.removePending(); err != nil {
-		return fmt.Errorf("purge pending telemetry after Activation Grant scope changed: %w", err)
+		return fmt.Errorf("purge pending telemetry after Central approval scope changed: %w", err)
 	}
 	return nil
 }
