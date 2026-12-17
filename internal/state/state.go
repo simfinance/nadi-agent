@@ -83,7 +83,6 @@ func Open(directory string) (*Store, error) {
 		return nil, fmt.Errorf("inspect Agent installation marker: %w", lockStatErr)
 	}
 
-
 	lockFile, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return nil, fmt.Errorf("open agent lock: %w", err)
