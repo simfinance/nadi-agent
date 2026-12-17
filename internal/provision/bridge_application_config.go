@@ -31,7 +31,6 @@ type bridgeApplicationConfiguration struct {
 	ApplicationID       string   `json:"application_id"`
 	ApplicationKey      string   `json:"application_key"`
 	AllowedIPs          []string `json:"allowed_ips"`
-	CredentialFile      string   `json:"credential_file"`
 	ActivationStateFile string   `json:"activation_state_file"`
 }
 
@@ -84,7 +83,6 @@ func BuildBridgeApplicationConfigurations(
 			ApplicationID:       application.ApplicationID,
 			ApplicationKey:      application.ApplicationKey,
 			AllowedIPs:          normalizedIPs,
-			CredentialFile:      "/var/lib/nadi-bridge/" + application.ApplicationID + "/credential",
 			ActivationStateFile: "/run/nadi/bridge-state/" + application.ApplicationID + ".json",
 		}
 

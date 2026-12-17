@@ -18,7 +18,6 @@ import (
 const (
 	MaximumRequestBytes      = 16 * 1024
 	MaximumResponseBytes     = 4 * 1024
-	MaximumCredentialBytes   = 4 * 1024
 	MaximumAssertionLifetime = 5 * time.Minute
 	MaximumClockSkew         = 30 * time.Second
 )
@@ -46,7 +45,6 @@ type Mapping struct {
 	BasePath            string `json:"base_path"`
 	RuntimeUID          int    `json:"runtime_uid"`
 	RuntimeGID          int    `json:"runtime_gid"`
-	CredentialFile      string `json:"credential_file"`
 	ActivationStateFile string `json:"activation_state_file"`
 }
 
@@ -55,7 +53,6 @@ type Request struct {
 	Operation         string   `json:"operation"`
 	ApplicationID     string   `json:"application_id"`
 	ApplicationKey    string   `json:"application_key"`
-	Credential        string   `json:"credential,omitempty"`
 	ActivationState   string   `json:"activation_state,omitempty"`
 	MonitoringEnabled bool     `json:"monitoring_enabled,omitempty"`
 	Capabilities      []string `json:"capabilities,omitempty"`
@@ -67,7 +64,6 @@ type Response struct {
 	ProtocolVersion   int    `json:"protocol_version"`
 	Success           bool   `json:"success"`
 	ApplicationID     string `json:"application_id,omitempty"`
-	CredentialVersion int    `json:"credential_version,omitempty"`
 	ErrorCode         string `json:"error_code,omitempty"`
 }
 
@@ -301,27 +297,6 @@ func (s *Server) process(request Request) Response {
 	}
 
 	switch request.Operation {
-	case "publish_application_credential":
-		if request.Credential == "" || len(request.Credential) > MaximumCredentialBytes {
-			response.ErrorCode = "invalid_credential"
-			return response
-		}
-
-		if err := atomicWriteFile(
-			mapping.CredentialFile,
-			[]byte(request.Credential),
-			mapping.RuntimeUID,
-			mapping.RuntimeGID,
-			0600,
-		); err != nil {
-			response.ErrorCode = "credential_publish_failed"
-			return response
-		}
-
-		response.Success = true
-		response.CredentialVersion = 1
-		return response
-
 	case "publish_activation_state":
 		if err := validateActivationRequest(request, s.now()); err != nil {
 			response.ErrorCode = "invalid_activation_state"
@@ -688,8 +663,6 @@ func decodeRequest(content []byte) (Request, error) {
 		"application_key":  {},
 	}
 	switch operation {
-	case "publish_application_credential":
-		allowedFields["credential"] = struct{}{}
 	case "publish_activation_state":
 		allowedFields["activation_state"] = struct{}{}
 		allowedFields["monitoring_enabled"] = struct{}{}
@@ -850,7 +823,6 @@ func validateConfig(config Config) error {
 	seenIDs := make(map[string]struct{}, len(config.Applications))
 	seenKeys := make(map[string]struct{}, len(config.Applications))
 	seenUIDs := make(map[int]struct{}, len(config.Applications))
-	seenCredentialPaths := make(map[string]struct{}, len(config.Applications))
 	seenActivationPaths := make(map[string]struct{}, len(config.Applications))
 	seenBasePaths := make([]string, 0, len(config.Applications))
 
@@ -880,17 +852,14 @@ func validateConfig(config Config) error {
 		seenUIDs[mapping.RuntimeUID] = struct{}{}
 
 		if !filepath.IsAbs(mapping.BasePath) ||
-			!filepath.IsAbs(mapping.CredentialFile) ||
 			!filepath.IsAbs(mapping.ActivationStateFile) {
 			return errors.New("application mapping paths must be absolute")
 		}
 
 		basePath := filepath.Clean(mapping.BasePath)
-		credentialPath := filepath.Clean(mapping.CredentialFile)
 		activationPath := filepath.Clean(mapping.ActivationStateFile)
 
 		if basePath != mapping.BasePath ||
-			credentialPath != mapping.CredentialFile ||
 			activationPath != mapping.ActivationStateFile ||
 			basePath == string(os.PathSeparator) {
 			return errors.New("application mapping paths must already be canonical and non-root")
@@ -904,14 +873,6 @@ func validateConfig(config Config) error {
 		}
 		seenBasePaths = append(seenBasePaths, basePath)
 
-		expectedCredentialPath := filepath.Join(
-			"/var/lib/nadi-bridge",
-			mapping.ApplicationID,
-			"credential",
-		)
-		if credentialPath != expectedCredentialPath {
-			return errors.New("credential destination must use the fixed root-owned NADI Bridge credential directory")
-		}
 
 		expectedActivationPath := filepath.Join(
 			"/run/nadi/bridge-state",
@@ -921,14 +882,10 @@ func validateConfig(config Config) error {
 			return errors.New("activation assertion destination must use the fixed application identity path")
 		}
 
-		if _, duplicate := seenCredentialPaths[credentialPath]; duplicate {
-			return errors.New("multiple applications share a credential destination")
-		}
 		if _, duplicate := seenActivationPaths[activationPath]; duplicate {
 			return errors.New("multiple applications share an activation assertion destination")
 		}
 
-		seenCredentialPaths[credentialPath] = struct{}{}
 		seenActivationPaths[activationPath] = struct{}{}
 	}
 

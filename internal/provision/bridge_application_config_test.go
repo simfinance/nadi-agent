@@ -25,7 +25,6 @@ func TestBuildBridgeApplicationConfigurationsCreatesIsolatedFiles(t *testing.T) 
 				BasePath:            "/srv/www/application-one",
 				RuntimeUID:          1001,
 				RuntimeGID:          1001,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
 			},
 			{
@@ -34,7 +33,6 @@ func TestBuildBridgeApplicationConfigurationsCreatesIsolatedFiles(t *testing.T) 
 				BasePath:            "/srv/www/application-two",
 				RuntimeUID:          1002,
 				RuntimeGID:          1002,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000002/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000002.json",
 			},
 		},
@@ -79,9 +77,8 @@ func TestBuildBridgeApplicationConfigurationsCreatesIsolatedFiles(t *testing.T) 
 			configuration.AllowedIPs[1] != "203.0.113.10" {
 			t.Fatalf("Central source IPs were not normalized and sorted: %+v", configuration.AllowedIPs)
 		}
-		if configuration.CredentialFile != application.CredentialFile ||
-			configuration.ActivationStateFile != application.ActivationStateFile {
-			t.Fatalf("generated Bridge configuration changed fixed paths: %+v", configuration)
+		if configuration.ActivationStateFile != application.ActivationStateFile {
+			t.Fatalf("generated Bridge configuration changed activation-state path: %+v", configuration)
 		}
 	}
 }
@@ -98,7 +95,6 @@ func TestBuildBridgeApplicationConfigurationsRejectsSharedRuntimeGID(t *testing.
 				BasePath:            "/srv/www/application-one",
 				RuntimeUID:          1001,
 				RuntimeGID:          1001,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
 			},
 			{
@@ -107,7 +103,6 @@ func TestBuildBridgeApplicationConfigurationsRejectsSharedRuntimeGID(t *testing.
 				BasePath:            "/srv/www/application-two",
 				RuntimeUID:          1002,
 				RuntimeGID:          1001,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000002/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000002.json",
 			},
 		},
@@ -130,7 +125,6 @@ func TestBuildBridgeApplicationConfigurationsRejectsCIDRAllowlist(t *testing.T) 
 				BasePath:            "/srv/www/application-one",
 				RuntimeUID:          1001,
 				RuntimeGID:          1001,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
 			},
 		},
@@ -299,7 +293,6 @@ func testBridgeApplicationConfiguration() handoffbroker.Config {
 				BasePath:            "/srv/www/application-one",
 				RuntimeUID:          1001,
 				RuntimeGID:          runtimeGID,
-				CredentialFile:      "/var/lib/nadi-bridge/" + applicationID + "/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/" + applicationID + ".json",
 			},
 		},
@@ -318,7 +311,6 @@ func TestBuildBridgeApplicationConfigurationsAllowsNoCentralSourceIPAllowlist(t 
 				BasePath:            "/srv/www/application-one",
 				RuntimeUID:          1001,
 				RuntimeGID:          1001,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
 			},
 		},

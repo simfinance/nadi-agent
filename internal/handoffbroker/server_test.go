@@ -6,7 +6,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -124,29 +123,6 @@ func TestValidateActivationRequestRejectsExpiredLease(t *testing.T) {
 	}
 }
 
-func TestValidateConfigRejectsCredentialPathOutsideApplication(t *testing.T) {
-	config := Config{
-		SchemaVersion: 1,
-		AgentUID:      1001,
-		AgentGID:      1001,
-		Applications: []Mapping{
-			{
-				ApplicationID:       "00000000-0000-4000-8000-000000000001",
-				ApplicationKey:      "stable-key",
-				BasePath:            "/srv/www/app",
-				RuntimeUID:          33,
-				RuntimeGID:          33,
-				CredentialFile:      "/etc/nadi-agent/credential",
-				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
-			},
-		},
-	}
-
-	if err := validateConfig(config); err == nil {
-		t.Fatal("credential path outside the application base path must be rejected")
-	}
-}
-
 func TestValidateConfigRejectsDuplicateApplicationMappings(t *testing.T) {
 	mapping := Mapping{
 		ApplicationID:       "00000000-0000-4000-8000-000000000001",
@@ -154,7 +130,6 @@ func TestValidateConfigRejectsDuplicateApplicationMappings(t *testing.T) {
 		BasePath:            "/srv/www/app",
 		RuntimeUID:          33,
 		RuntimeGID:          33,
-		CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 		ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
 	}
 
@@ -182,7 +157,6 @@ func TestValidateConfigAcceptsPerApplicationRuntimeMapping(t *testing.T) {
 				BasePath:            "/srv/www/app",
 				RuntimeUID:          33,
 				RuntimeGID:          33,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
 			},
 		},
@@ -190,24 +164,6 @@ func TestValidateConfigAcceptsPerApplicationRuntimeMapping(t *testing.T) {
 
 	if err := validateConfig(config); err != nil {
 		t.Fatalf("valid mapping was rejected: %v", err)
-	}
-}
-
-func TestResponseNeverIncludesRawCredential(t *testing.T) {
-	response := Response{
-		ProtocolVersion: 1,
-		Success:         false,
-		ApplicationID:   "00000000-0000-4000-8000-000000000001",
-		ErrorCode:       "credential_publish_failed",
-	}
-
-	encoded, err := json.Marshal(response)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if strings.Contains(string(encoded), "central-issued-secret") {
-		t.Fatal("response unexpectedly contains credential material")
 	}
 }
 
@@ -220,7 +176,7 @@ func TestValidateMonotonicObservationRejectsOlderUpdate(t *testing.T) {
 	}
 }
 
-func TestDecodeRequestRejectsCredentialFieldsOnActivationOperation(t *testing.T) {
+func TestDecodeRequestRejectsCredentialFields(t *testing.T) {
 	payload := []byte(`{"protocol_version":1,"operation":"publish_activation_state","application_id":"00000000-0000-4000-8000-000000000001","application_key":"stable-key","activation_state":"unknown","monitoring_enabled":false,"capabilities":[],"observed_at":"2026-11-23T10:00:00Z","valid_until":"2026-11-23T10:05:00Z","credential":"unexpected"}`)
 
 	if _, err := decodeRequest(payload); err == nil {
@@ -255,7 +211,6 @@ func TestHandleConnectionRejectsUnexpectedPeerUID(t *testing.T) {
 				BasePath:            "/srv/www/app",
 				RuntimeUID:          33,
 				RuntimeGID:          33,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
 			},
 		},
@@ -295,52 +250,6 @@ func TestHandleConnectionRejectsUnexpectedPeerUID(t *testing.T) {
 	<-done
 }
 
-func TestValidateConfigRejectsCredentialPathInsideWritableApplicationTree(t *testing.T) {
-	config := Config{
-		SchemaVersion: 1,
-		AgentUID:      1001,
-		AgentGID:      1001,
-		Applications: []Mapping{
-			{
-				ApplicationID:       "00000000-0000-4000-8000-000000000001",
-				ApplicationKey:      "stable-key",
-				BasePath:            "/srv/www/app",
-				RuntimeUID:          33,
-				RuntimeGID:          33,
-				CredentialFile:      "/srv/www/app/storage/app/private/nadi/credential",
-				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
-			},
-		},
-	}
-
-	if err := validateConfig(config); err == nil {
-		t.Fatal("credential inside the application tree must be rejected")
-	}
-}
-
-func TestValidateConfigAcceptsRootOwnedExternalCredentialDirectory(t *testing.T) {
-	config := Config{
-		SchemaVersion: 1,
-		AgentUID:      1001,
-		AgentGID:      1001,
-		Applications: []Mapping{
-			{
-				ApplicationID:       "00000000-0000-4000-8000-000000000001",
-				ApplicationKey:      "stable-key",
-				BasePath:            "/srv/www/app",
-				RuntimeUID:          33,
-				RuntimeGID:          33,
-				CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
-				ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
-			},
-		},
-	}
-
-	if err := validateConfig(config); err != nil {
-		t.Fatalf("safe external credential path was rejected: %v", err)
-	}
-}
-
 func TestValidateConfigRejectsDuplicateRuntimeUIDs(t *testing.T) {
 	first := Mapping{
 		ApplicationID:       "00000000-0000-4000-8000-000000000001",
@@ -348,7 +257,6 @@ func TestValidateConfigRejectsDuplicateRuntimeUIDs(t *testing.T) {
 		BasePath:            "/srv/www/first",
 		RuntimeUID:          33,
 		RuntimeGID:          33,
-		CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
 		ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json",
 	}
 	second := Mapping{
@@ -357,7 +265,6 @@ func TestValidateConfigRejectsDuplicateRuntimeUIDs(t *testing.T) {
 		BasePath:            "/srv/www/second",
 		RuntimeUID:          33,
 		RuntimeGID:          33,
-		CredentialFile:      "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000002/credential",
 		ActivationStateFile: "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000002.json",
 	}
 

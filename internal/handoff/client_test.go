@@ -6,7 +6,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -61,27 +60,6 @@ func TestPublishActivationStateUsesVersionedUnixSocketProtocol(t *testing.T) {
 	}
 	if len(request.Capabilities) != 2 || request.Capabilities[0] != "application_metrics" {
 		t.Fatalf("Central capabilities were not preserved: %#v", request.Capabilities)
-	}
-}
-
-func TestPublishApplicationCredentialDoesNotExposeCredentialInErrors(t *testing.T) {
-	socketPath := filepath.Join(t.TempDir(), "missing.sock")
-	client, err := NewClient(socketPath, 100*time.Millisecond)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	secret := "central-issued-secret-value"
-	err = client.PublishApplicationCredential(CredentialRequest{
-		ApplicationID:  "app-1",
-		ApplicationKey: "stable-key",
-		Credential:     secret,
-	})
-	if err == nil {
-		t.Fatal("expected missing broker socket to fail")
-	}
-	if strings.Contains(err.Error(), secret) {
-		t.Fatal("credential leaked into the error")
 	}
 }
 
