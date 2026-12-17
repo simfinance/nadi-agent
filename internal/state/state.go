@@ -76,14 +76,13 @@ func Open(directory string) (*Store, error) {
 		return nil, fmt.Errorf("secure state directory: %w", err)
 	}
 
-	statePath := filepath.Join(directory, "state.json")
-	_, stateStatErr := os.Lstat(statePath)
-	freshInstall := errors.Is(stateStatErr, os.ErrNotExist)
-	if stateStatErr != nil && !freshInstall {
-		return nil, fmt.Errorf("inspect existing Agent state: %w", stateStatErr)
+	lockPath := filepath.Join(directory, "agent.lock")
+	_, lockStatErr := os.Lstat(lockPath)
+	freshInstall := errors.Is(lockStatErr, os.ErrNotExist)
+	if lockStatErr != nil && !freshInstall {
+		return nil, fmt.Errorf("inspect Agent installation marker: %w", lockStatErr)
 	}
 
-	lockPath := filepath.Join(directory, "agent.lock")
 
 	lockFile, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {

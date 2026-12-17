@@ -186,7 +186,7 @@ func (a *App) runControlPoll(ctx context.Context, store *state.Store, agentState
 			"commands_received", len(pollData.Commands),
 		)
 
-		currentState, loadErr = store.Load()
+		currentState, loadErr := store.Load()
 		if loadErr != nil {
 			a.logger.Error("Unable to reload local state before Control Poll synchronization", "error", loadErr)
 		} else if err := persistApplicationControlState(store, &currentState, pollData); err != nil {
