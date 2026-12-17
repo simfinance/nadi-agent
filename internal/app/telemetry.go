@@ -390,8 +390,8 @@ func (a *App) deliverTelemetry(
 }
 
 type bridgeApplicationEventsPayload struct {
-	Status       string `json:"status"`
-	Events       []struct {
+	Status string `json:"status"`
+	Events []struct {
 		Timestamp string `json:"timestamp"`
 		EventType string `json:"event_type"`
 		Severity  string `json:"severity"`
@@ -419,11 +419,11 @@ func buildApplicationEventInputs(
 	}
 
 	allowedEvents := map[string]struct{}{
-		"http_5xx_response":       {},
-		"application_exception":   {},
-		"queue_job_failed":        {},
-		"scheduled_task_failed":   {},
-		"outbound_http_failure":   {},
+		"http_5xx_response":        {},
+		"application_exception":    {},
+		"queue_job_failed":         {},
+		"scheduled_task_failed":    {},
+		"outbound_http_failure":    {},
 		"telemetry_events_dropped": {},
 	}
 	applicationID := record.ApplicationID
