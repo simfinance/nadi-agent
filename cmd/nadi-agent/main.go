@@ -30,7 +30,7 @@ func main() {
 	enroll := flag.Bool("enroll", false, "Enroll this Agent with NADI Central")
 	manifestPath := flag.String("manifest", "", "Path to the Enrollment application manifest JSON")
 	enrollmentSummaryStdout := flag.Bool("enrollment-summary-stdout", false, "Write non-secret enrollment identity metadata to stdout after enrollment")
-	runHandoffBroker := flag.Bool("handoff-broker", false, "Run the root-owned local Bridge credential handoff broker")
+	runHandoffBroker := flag.Bool("handoff-broker", false, "Run the root-owned local Bridge activation-state handoff broker")
 	brokerConfigPath := flag.String("broker-config", "/etc/nadi/bridge-mappings.json", "Root-owned Bridge application mapping file")
 	brokerSocketPath := flag.String("broker-socket", "/run/nadi/credential-handoff.sock", "Fixed local handoff Unix socket")
 	verifyExistingIdentity := flag.Bool("verify-existing-identity-summary-stdout", false, "Verify persisted Agent identity and write a non-secret summary")
