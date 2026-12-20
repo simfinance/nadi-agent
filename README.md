@@ -20,8 +20,8 @@ There is no NADI APT repository or separate bootstrap package. Release artifacts
 1. The Agent registers using its public `agent_instance_id`.
 2. Central keeps the Agent and its applications pending.
 3. The Agent continues control polling; operational telemetry remains stopped.
-4. A Central administrator approves the Agent and each application.
-5. The Agent starts collecting and sending telemetry only when Central reports the application approved and monitoring enabled.
+4. A Central administrator approves each application registration. Server-level collection starts when at least one application on that Agent is approved and monitoring enabled.
+5. The Agent starts collecting application telemetry only for each application Central reports approved and monitoring enabled.
 
 All Agent-to-Central communication is outbound HTTPS initiated by the Agent. Central does not pull telemetry from application servers. There is no bearer credential or Activation Grant in this flow.
 
@@ -40,7 +40,7 @@ The Agent sends only data returned by real collectors; unavailable sources are m
 - Server: CPU, memory, load, uptime, disk/filesystem, network, and host information.
 - Laravel: health, HTTP request/error/runtime metrics, database probes, queue and scheduler metrics, and allowlisted custom metrics.
 - Application events: bounded event records for HTTP 5xx responses, exceptions, queue/scheduler failures, and outbound HTTP failures. Event payloads contain only event type, timestamp, and severity.
-- Logs: redacted application logs and explicitly enabled system/Nginx logs.
+- Logs/events: application logs and events are collected only when Central Control Poll reports `telemetry.logs_enabled=true` and local `NADI_AGENT_LOG_TELEMETRY_ENABLED=true`. The Central switch defaults to false; system/Nginx logs additionally require the explicit system-log opt-in and log path.
 - Nginx status and error-log collection depend on the source endpoint/path being available and configured.
 
 Custom application metrics are allowlisted by the Bridge configuration. No arbitrary labels are accepted, keeping metric cardinality bounded.
