@@ -1,4 +1,4 @@
-# Instalasi NADI Agent v0.7.5-dev — simpiav2
+> **Deprecated host-specific installer.** This simpiav2 binary/state installer is not the supported customer installation path. Do not use its commands, state layout, Activation Grant keys, or checksum instructions. Use Composer + `php artisan nadi:install` and see [Approval-Only Runtime Contract](docs/APPROVAL-ONLY-RUNTIME-CONTRACT.md).\n\n# Instalasi NADI Agent v0.7.5-dev — simpiav2
 
 Paket ini disiapkan untuk simpiav2 Linux Ubuntu x86_64. Installer hanya memasang binary dan unit systemd; installer **tidak** melakukan enrollment ulang, membuat Activation Grant, mengubah NADI Central, mengubah Nginx, atau memulai service secara otomatis.
 

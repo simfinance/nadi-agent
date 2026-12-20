@@ -1,4 +1,4 @@
-# Root-Owned Provisioning Helper Checkpoint
+> **Historical implementation checkpoint — superseded.** This file records the former enrollment-token, credential handoff, signed Activation Grant, and signed APT helper design. Its historical TODOs and checklists are not current release gates. The supported implementation is Composer + `php artisan nadi:install`, public `agent_instance_id`, admin approval, and outbound HTTPS telemetry. See [Approval-Only Runtime Contract](APPROVAL-ONLY-RUNTIME-CONTRACT.md).\n\n# Root-Owned Provisioning Helper Checkpoint
 
 Status: source implementation available; production release and supported-host integration remain blocked by the release gates recorded below.
 
