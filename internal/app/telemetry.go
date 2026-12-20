@@ -25,7 +25,7 @@ func (a *App) deliverTelemetry(
 	serverMetricsAllowed bool,
 	decisions map[string]activation.GateDecision,
 ) error {
-	logsEnabled := a.config.LogTelemetryEnabled && a.centralLogsEnabled
+	logsEnabled := a.logTelemetryAllowed()
 
 	pendingSources, hasPending, err := a.telemetrySender.PendingSources()
 	if err != nil {

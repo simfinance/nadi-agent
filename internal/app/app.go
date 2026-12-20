@@ -309,7 +309,7 @@ collectionLoop:
 		}
 
 		capabilities := append([]string(nil), decision.Capabilities...)
-		if !a.config.LogTelemetryEnabled || !a.centralLogsEnabled {
+		if !a.logTelemetryAllowed() {
 			capabilities = withoutCapability(capabilities, appmonitor.CapabilityApplicationLogs)
 		}
 

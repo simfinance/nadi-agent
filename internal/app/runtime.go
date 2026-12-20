@@ -80,6 +80,10 @@ func (a *App) evaluateRuntimeGates(
 	return serverMetricsAllowed, decisions
 }
 
+func (a *App) logTelemetryAllowed() bool {
+	return a.config.LogTelemetryEnabled && a.centralLogsEnabled
+}
+
 func hasCapability(capabilities []string, required string) bool {
 	for _, capability := range capabilities {
 		if capability == required {
