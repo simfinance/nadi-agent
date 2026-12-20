@@ -67,7 +67,7 @@ The current Central registry and Go Agent capability mapping support these strea
 | Application | `scheduler_metrics` | `scheduler_monitoring` | Scheduler heartbeat and scheduler metric response |
 | Application | `scheduler_events` | `scheduler_monitoring` | Available Bridge `task_metrics` aggregate |
 
-The Central registry also recognizes `nginx_access_logs` and `nginx_http_requests`, but they have no capability mapping and are rejected rather than stored. They are not currently emitted by the Agent. Do not fabricate their data.
+Central recognizes `nginx_vhost_metrics`, `nginx_access_logs`, and `nginx_http_requests`, but none has a capability mapping or live Agent collector source. Central rejects these streams rather than storing them. They are not part of the current supported metric matrix; do not fabricate their data.
 
 The Bridge event collector bounds its in-memory event queue to 100 entries. Event records contain timestamp, event type and severity; exception messages and request payloads are not included. Queue and scheduler dedicated streams currently carry aggregate metric groups, not individual job/task event histories.
 
