@@ -381,7 +381,7 @@ collectionLoop:
 				now,
 			)
 			var logFingerprints []string
-			if a.config.LogTelemetryEnabled &&
+			if a.logTelemetryAllowed() &&
 				hasCapability(capabilities, appmonitor.CapabilityApplicationLogs) &&
 				snapshot.Logs.Status == appmonitor.StatusAvailable &&
 				len(snapshot.Logs.Data) > 0 {

@@ -301,7 +301,7 @@ func (a *App) deliverTelemetry(
 				}
 			}
 
-			if a.config.LogTelemetryEnabled &&
+			if logsEnabled &&
 				hasCapability(decision.Capabilities, appmonitor.CapabilityApplicationLogs) &&
 				record.Payload.Logs.Status == appmonitor.StatusAvailable &&
 				len(record.Payload.Logs.Data) > 0 {
