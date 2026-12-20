@@ -126,6 +126,8 @@ func (c *Collector) Collect(
 			snapshot.Health = failure
 			snapshot.Info = failure
 			snapshot.Metrics = failure
+		}
+		if hasCapability(capabilities, CapabilityApplicationMetrics) && hasCapability(capabilities, CapabilityApplicationLogs) {
 			snapshot.Events = failure
 		}
 		if hasCapability(capabilities, CapabilityDatabaseMonitoring) {
@@ -147,7 +149,9 @@ func (c *Collector) Collect(
 		snapshot.Health = c.get(ctx, baseURL, "health", now)
 		snapshot.Info = c.get(ctx, baseURL, "info", now)
 		snapshot.Metrics = c.get(ctx, baseURL, "metrics", now)
-		snapshot.Events = c.get(ctx, baseURL, "events", now)
+		if hasCapability(capabilities, CapabilityApplicationLogs) {
+			snapshot.Events = c.get(ctx, baseURL, "events", now)
+		}
 	}
 	if hasCapability(capabilities, CapabilityDatabaseMonitoring) {
 		snapshot.Database = c.get(ctx, baseURL, "database", now)

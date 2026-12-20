@@ -37,6 +37,7 @@ type App struct {
 	telemetrySender    *telemetry.Sender
 	logDedupe          *logdedupe.Store
 	handoffClient      *handoff.Client
+	centralLogsEnabled bool
 }
 
 func New(cfg config.Config, logger *slog.Logger) *App {
@@ -171,6 +172,7 @@ func (a *App) runControlPoll(ctx context.Context, store *state.Store, agentState
 		}
 
 		backoff = time.Second
+		a.centralLogsEnabled = pollData.Telemetry.LogsEnabled
 		if pollData.Agent.ID != agentState.CentralAgentID || pollData.Agent.AgentInstanceID != agentState.AgentInstanceID {
 			a.logger.Error("Control Poll identity mismatch; response ignored", "central_agent_id", pollData.Agent.ID, "agent_instance_id", pollData.Agent.AgentInstanceID)
 			if !wait(ctx, jitter(backoff)) {
@@ -207,7 +209,7 @@ func (a *App) runControlPoll(ctx context.Context, store *state.Store, agentState
 					a.serverMetrics.Reset()
 					a.logger.Debug("Server collection remains stopped while Runtime Activation Gate is closed; durable spool is retained")
 				}
-				if a.config.SystemLogTelemetryEnabled && serverStreamAllowed(gateDecisions, "nginx_error_logs") {
+				if a.config.SystemLogTelemetryEnabled && a.centralLogsEnabled && serverStreamAllowed(gateDecisions, "nginx_error_logs") {
 					a.collectNginxErrorLogs(latestState)
 				}
 				if err := a.deliverTelemetry(ctx, latestState, serverMetricsAllowed, gateDecisions); err != nil {
@@ -307,7 +309,7 @@ collectionLoop:
 		}
 
 		capabilities := append([]string(nil), decision.Capabilities...)
-		if !a.config.LogTelemetryEnabled {
+		if !a.config.LogTelemetryEnabled || !a.centralLogsEnabled {
 			capabilities = withoutCapability(capabilities, appmonitor.CapabilityApplicationLogs)
 		}
 

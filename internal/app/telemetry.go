@@ -25,6 +25,8 @@ func (a *App) deliverTelemetry(
 	serverMetricsAllowed bool,
 	decisions map[string]activation.GateDecision,
 ) error {
+	logsEnabled := a.config.LogTelemetryEnabled && a.centralLogsEnabled
+
 	pendingSources, hasPending, err := a.telemetrySender.PendingSources()
 	if err != nil {
 		return fmt.Errorf("inspect pending Central telemetry batch: %w", err)
@@ -32,7 +34,7 @@ func (a *App) deliverTelemetry(
 	if hasPending {
 		for _, source := range pendingSources {
 			if source.Kind == "server" &&
-				(source.Stream == "nginx_error_logs" && !a.config.SystemLogTelemetryEnabled ||
+				(source.Stream == "nginx_error_logs" && (!a.config.SystemLogTelemetryEnabled || !logsEnabled) ||
 					!serverStreamAllowed(decisions, source.Stream)) {
 				if err := a.telemetrySender.PurgePending(); err != nil {
 					return fmt.Errorf("purge pending server telemetry after capability gate closed: %w", err)
@@ -42,7 +44,7 @@ func (a *App) deliverTelemetry(
 			if source.Kind == "application" &&
 				(source.ApprovalID == "" ||
 					source.ApprovalID != decisions[source.ApplicationID].ApprovalID ||
-					(source.Stream == "application_logs" && !a.config.LogTelemetryEnabled) ||
+					((source.Stream == "application_logs" || source.Stream == "application_events") && !logsEnabled) ||
 					!applicationStreamAllowed(decisions, source.ApplicationID, source.Stream)) {
 				if err := a.telemetrySender.PurgePending(); err != nil {
 					return fmt.Errorf("purge pending application telemetry after Central approval state changed or capability gate closed: %w", err)
@@ -55,7 +57,7 @@ func (a *App) deliverTelemetry(
 	inputs := make([]telemetry.InputRecord, 0, 500)
 	emptyApplicationEvents := make(map[string][]string)
 
-	serverLogsAllowed := a.config.SystemLogTelemetryEnabled &&
+	serverLogsAllowed := a.config.SystemLogTelemetryEnabled && logsEnabled &&
 		serverStreamAllowed(decisions, "nginx_error_logs")
 	if serverMetricsAllowed || serverLogsAllowed {
 		serverRecords, err := a.telemetrySpool.ReadBatch(10000)
@@ -143,13 +145,13 @@ func (a *App) deliverTelemetry(
 		decision := decisions[application.ApplicationID]
 		maximumRecordsPerSnapshot := 0
 		if hasCapability(decision.Capabilities, "application_metrics") {
-			maximumRecordsPerSnapshot += 101
+			maximumRecordsPerSnapshot += 3
 		}
 		if hasCapability(decision.Capabilities, appmonitor.CapabilityDatabaseMonitoring) {
 			maximumRecordsPerSnapshot += 2
 		}
-		if hasCapability(decision.Capabilities, appmonitor.CapabilityApplicationLogs) {
-			maximumRecordsPerSnapshot += 100
+		if logsEnabled && hasCapability(decision.Capabilities, appmonitor.CapabilityApplicationLogs) {
+			maximumRecordsPerSnapshot += 201
 		}
 		if hasCapability(decision.Capabilities, appmonitor.CapabilityQueueMonitoring) {
 			maximumRecordsPerSnapshot++
@@ -218,7 +220,8 @@ func (a *App) deliverTelemetry(
 				}
 				inputs = append(inputs, httpMetricInputs...)
 
-				if record.Payload.Events.Status == appmonitor.StatusAvailable && len(record.Payload.Events.Data) > 0 {
+				if logsEnabled && hasCapability(decision.Capabilities, appmonitor.CapabilityApplicationLogs) &&
+					record.Payload.Events.Status == appmonitor.StatusAvailable && len(record.Payload.Events.Data) > 0 {
 					eventInputs, err := buildApplicationEventInputs(record, source)
 					if err != nil {
 						return fmt.Errorf("build application events for %s: %w", application.ApplicationID, err)

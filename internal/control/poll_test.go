@@ -36,7 +36,7 @@ func TestPollSendsAgentIdentityPOSTAndDecodesResponse(t *testing.T) {
 		}
 
 		writer.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(writer, `{"success":true,"data":{"agent":{"id":"agent-123","agent_instance_id":"instance-123","status":"active","installation_state":"installed","agent_version":"0.3.0-dev","protocol_version":"1"},"control":{"poll_interval_seconds":30},"applications":[{"application_id":"app-123","name":"Example","registration_status":"approved","activation_status":"pending","monitoring_status":"dormant","endpoint":"https://app.example.test","monitoring_enabled":false,"activation_grant":null}],"commands":[],"server_time":"2026-11-20T03:30:00Z"}}`)
+		fmt.Fprint(writer, `{"success":true,"data":{"agent":{"id":"agent-123","agent_instance_id":"instance-123","status":"active","installation_state":"installed","agent_version":"0.3.0-dev","protocol_version":"1"},"control":{"poll_interval_seconds":30},"applications":[{"application_id":"app-123","name":"Example","registration_status":"approved","activation_status":"pending","monitoring_status":"dormant","endpoint":"https://app.example.test","monitoring_enabled":false,"activation_grant":null}],"commands":[],"telemetry":{"logs_enabled":true},"server_time":"2026-11-20T03:30:00Z"}}`)
 	}))
 	defer server.Close()
 
@@ -47,6 +47,9 @@ func TestPollSendsAgentIdentityPOSTAndDecodesResponse(t *testing.T) {
 		t.Fatalf("Poll returned error: %v", err)
 	}
 
+	if !data.Telemetry.LogsEnabled {
+		t.Fatal("expected Central log telemetry setting to be decoded")
+	}
 	if data.Agent.ID != "agent-123" {
 		t.Fatalf("unexpected agent ID: %q", data.Agent.ID)
 	}

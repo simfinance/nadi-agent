@@ -74,7 +74,7 @@ func TestCollectApplicationMetricsQueueAndScheduler(t *testing.T) {
 	snapshot := collector.Collect(
 		context.Background(),
 		server.URL,
-		[]string{CapabilityApplicationMetrics, CapabilityQueueMonitoring, CapabilitySchedulerMonitoring},
+		[]string{CapabilityApplicationMetrics, CapabilityApplicationLogs, CapabilityQueueMonitoring, CapabilitySchedulerMonitoring},
 		time.Now().UTC(),
 	)
 	if snapshot.Health.Status != StatusAvailable || snapshot.Info.Status != StatusAvailable {
