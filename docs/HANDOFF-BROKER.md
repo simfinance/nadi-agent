@@ -1,18 +1,28 @@
-# NADI Agent-to-Bridge Handoff Broker
+# NADI Agent-to-Bridge Approval-State Handoff
 
-Status: implementation foundation; not production-installed or deployment-approved.
+Status: current implementation contract. This is a local approval-state handoff, not a credential broker.
+
+## Purpose
+
+The Go Agent receives application approval state from Central Control Poll. It publishes that state to the local Laravel Bridge through a root-owned Unix-socket broker. The Bridge remains inactive when the application is pending, rejected, suspended, revoked, stale, or mismatched.
+
+The broker does not issue or transfer an application credential, bearer token, enrollment token, signed Activation Grant, or cryptographic proof.
 
 ## Runtime boundary
 
-The broker runs in a dedicated mode of the signed NADI Agent release binary through a separate root-owned systemd service. It is not started by Composer and is not run as part of the Laravel PHP process. The helper installs the same verified binary at the fixed Agent path; systemd invokes its `--handoff-broker` mode. It accepts only local Unix-domain socket connections at:
+- Broker socket: `/run/nadi/credential-handoff.sock`.
+- Mapping file: `/etc/nadi/bridge-mappings.json`, owned by `root:root`, mode `0600`.
+- Broker service: `nadi-handoff-broker.service`, runs as root.
+- Agent service: `nadi-agent.service`, runs as the dedicated non-root `nadi-agent` account.
+- Broker accepts only local Unix-domain socket connections and verifies the peer UID with Linux `SO_PEERCRED`.
+- The socket is owned by `root:<nadi-agent-primary-group>`, mode `0660`.
+- The socket directory is `root:root`, mode `0711`.
 
-`/run/nadi/credential-handoff.sock`
-
-The broker authenticates the connecting process using Linux `SO_PEERCRED` and compares the kernel-reported UID with the root-owned mapping configuration's `agent_uid`. It never trusts a UID supplied in JSON.
+The historical socket name contains the word `credential`; it does not indicate that credentials are transferred.
 
 ## Mapping configuration
 
-The root-owned file `/etc/nadi/bridge-mappings.json` uses schema version 1:
+The root-owned JSON mapping uses schema version 1:
 
 ```json
 {
@@ -22,67 +32,56 @@ The root-owned file `/etc/nadi/bridge-mappings.json` uses schema version 1:
     "applications": [
         {
             "application_id": "00000000-0000-4000-8000-000000000001",
-            "application_key": "stable-bridge-application-key",
+            "application_key": "stable-application-identity-key",
             "base_path": "/srv/www/example",
             "runtime_uid": 33,
             "runtime_gid": 33,
-            "credential_file": "/var/lib/nadi-bridge/00000000-0000-4000-8000-000000000001/credential",
             "activation_state_file": "/run/nadi/bridge-state/00000000-0000-4000-8000-000000000001.json"
         }
     ]
 }
 ```
 
-The numeric runtime UID/GID must be discovered from the actual Laravel PHP-FPM pool. The example UID/GID 33 represents a common `www-data` installation only; it is not a universal default. Mapping file owner/group must be `root:root`, mode `0600`, and its parent directory must be root-owned and not group/other writable. The file is bounded to 16 KiB.
+The helper creates this mapping from the Laravel application inventory and the actual PHP-FPM pool identities. Runtime UID/GID values are not assumed from a generic `www-data` default. Applications enrolled to one Agent must use distinct non-root PHP-FPM runtime UID/GID pairs.
 
-## Operations
+The mapping file is bounded, root-owned, non-symlink, and validated with strict JSON decoding. It contains application identity and fixed paths only; it has no credential file path or source-IP allowlist.
 
-- `publish_application_credential`: writes only to the registered application's exact credential destination, owner `runtime_uid:runtime_gid`, mode `0600`.
-- `publish_activation_state`: writes the Agent's effective state lease to the registered activation assertion destination, owner `root:runtime_gid`, mode `0640`.
+## Broker operation
 
-Both writes use a same-directory temporary file, fsync, atomic rename, and directory fsync. Destination symlinks and non-regular existing files are rejected. Request size is limited to 16 KiB; response size is limited to 4 KiB. Duplicate JSON keys, unknown fields, trailing JSON values, unsupported versions, and unapproved capabilities are rejected.
+The broker supports only `publish_activation_state`: write the current Agent-derived approval state to the registered application's exact activation-state path.
 
-The broker preserves Central grant capability names. Bridge endpoint mapping is performed by the Laravel Bridge using the separately approved mapping table. `server_metrics` does not authorize a Bridge endpoint.
+It does not support `publish_application_credential` or any other credential operation.
 
-## Runtime directories and permissions
+The broker validates the kernel-reported peer UID, fixed application mapping, application ID/key pair, schema, allowed state values, bounded capability names, timestamp window, and monotonically increasing observation time. The caller cannot supply a destination path.
 
-- Socket directory: `/run/nadi`, owner `root:root`, mode `0711`. Execute-only access lets the PHP runtime traverse to its assertion file without granting socket access.
-- Socket: owner `root:nadi-agent`, mode `0660`.
-- Activation state directory: `/run/nadi/bridge-state`, owner `root:root`, mode `0711`.
-- Activation assertion: owner `root:<Laravel runtime group>`, mode `0640`.
-- Credential parent directory: `/var/lib/nadi-bridge/<application_id>`, root-owned mode `0711`; the Laravel runtime can traverse but cannot replace the directory or list its contents.
-- Application credential: owner `<Laravel runtime user>:<Laravel runtime group>`, mode `0600`.
+State files are written atomically under `/run/nadi/bridge-state/<application-id>.json`. The directory is root-owned mode `0711`. Each state file is root-owned, group-readable by the registered Laravel runtime group, and mode `0640`. The Laravel runtime cannot write or replace the assertion.
 
-The Laravel runtime can traverse the activation-state directory and read only its configured assertion file. It cannot list the directory or write assertions. The Agent can connect to the socket but cannot read the root-owned mapping file.
+## State assertion
 
-## Current limitations / install gate
+Protocol version 1 contains `protocol_version`, `application_id`, `application_key`, `activation_state`, `monitoring_enabled`, `capabilities`, `observed_at`, and `valid_until`.
 
-The base broker unit grants write access only to `/run/nadi`. The privileged installer must add a root-owned systemd drop-in with `ReadWritePaths=` entries for the exact registered `/var/lib/nadi-bridge/<application_id>` credential directories; it must not grant broad write access to `/var/lib/nadi-bridge`, `/srv`, or another shared application root. This foundation does not yet include the privileged helper, root-owned mapping-file generation, application path canonicalization at install time, systemd drop-in generation/enablement, rollback, or end-to-end Agent/Bridge/broker tests. The service unit is a source artifact only and must not be installed manually yet.
+The Agent publishes an inactive state before approval. After Central reports registration approved, activation active, monitoring active, and `monitoring_enabled=true`, it publishes `activation_state=active` and `monitoring_enabled=true`.
 
-The installer must remain fail-closed. Do not deploy this broker or enable Bridge monitoring until the remaining installation and integration gates pass.
+The assertion lifetime is at most five minutes. A missing, malformed, stale, expired, or identity-mismatched state denies Bridge access. There is no signature or grant acknowledgement field.
 
+## Capability behavior
 
-## Credential path hardening checkpoint
+Central currently approves each application as a whole. Control Poll returns approval/activation/monitoring state and the global log-ingestion setting; it does not return a per-capability administrator selection.
 
-The broker mapping validator now rejects credential destinations inside Laravel application trees and accepts only:
+After approval, the Agent publishes this release's fixed standard capability set: `server_metrics`, `application_metrics`, `database_monitoring`, `queue_monitoring`, `scheduler_monitoring`, `system_logs`, and `application_logs`.
 
-`/var/lib/nadi-bridge/{application_id}/credential`
+The Bridge maps these capability names to its own endpoints. `application_metrics` authorizes health, metrics, information, and the events summary endpoint; the database, queue, scheduler, and application-log capabilities authorize their respective endpoints. `server_metrics` and `system_logs` do not authorize a Laravel Bridge endpoint.
 
-This prevents an application runtime user from replacing a credential file through a writable application parent directory. The broker systemd source unit must keep its base write scope limited to `/run/nadi`; the future helper is responsible for generating an exact per-application `ReadWritePaths=` drop-in.
+Granular per-capability administrator selection is not part of the current contract.
 
-**Integration dependency:** the current Laravel Bridge package configuration still defaults to `storage/app/private/nadi/credential`. Bridge must be changed to resolve the external path before this broker mapping can be used end-to-end. Until that is done, credential handoff is intentionally not production-ready.
+## Authorization and data flow
 
+- Enrollment, Control Poll, and telemetry are Agent-initiated outbound HTTPS requests.
+- The Bridge package-enabled check is not bearer authentication.
+- Bridge endpoint access is checked against the local approval-state assertion and exact endpoint capability mapping.
+- No Authorization header, application credential file, source-IP allowlist, Activation Grant, or release signature is used by this flow.
+- The Central administrator's login remains separately authenticated.
 
-## Installer-managed Bridge application configuration — ADR-0003
+## Operational verification
 
-After Central enrollment is confirmed, the trusted helper writes one non-secret JSON configuration file per Laravel application at:
-
-`/var/lib/nadi-bridge/config/<sha256(canonical-application-base-path)>.json`
-
-The filename is derived from the exact canonical application base path already validated against its PHP-FPM pool. The file contains the Central-issued application ID/key, enabled state, exact verified Central source-IP allowlist, and the fixed credential and activation-state paths. It contains no credential, token, Activation Grant payload, or application data.
-
-The configuration directory is root:root mode 0711. Each configuration file is root:<application PHP-FPM primary GID> mode 0640. PHP-FPM primary GIDs must be unique across applications enrolled to one Agent. The Laravel Service Provider derives the same path from its canonical base path, verifies root ownership, exact mode, runtime GID, file type, symlink-free ancestry, and opened-descriptor identity, then loads only that application's configuration. Any mismatch keeps the Bridge disabled.
-
-The Artisan installer obtains exact source IP literals from the operator and requires confirmation that infrastructure has verified Central's actual source/NAT addresses. The helper validates IPv4/IPv6 syntax and rejects CIDR ranges, duplicates, or an empty allowlist. It never infers the source IP from DNS or the Central URL.
-
-The external configuration is written through the enrollment/RESTORE journal and verified against the persisted application inventory. RESTORE preserves mismatched or externally changed files and fails closed rather than overwriting them. See ADR-0003 in this repository for the full contract.
+CI covers broker validation, local handoff, Bridge state reading, and endpoint capability mapping. Production-host validation must still confirm broker and Agent services start correctly, the mapping is root-owned, each Bridge sees only its own state file, pending applications remain blocked, and approved applications become reachable after the next Control Poll.
