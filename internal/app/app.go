@@ -172,7 +172,6 @@ func (a *App) runControlPoll(ctx context.Context, store *state.Store, agentState
 		}
 
 		backoff = time.Second
-		a.centralLogsEnabled = pollData.Telemetry.LogsEnabled
 		if pollData.Agent.ID != agentState.CentralAgentID || pollData.Agent.AgentInstanceID != agentState.AgentInstanceID {
 			a.logger.Error("Control Poll identity mismatch; response ignored", "central_agent_id", pollData.Agent.ID, "agent_instance_id", pollData.Agent.AgentInstanceID)
 			if !wait(ctx, jitter(backoff)) {
@@ -180,6 +179,8 @@ func (a *App) runControlPoll(ctx context.Context, store *state.Store, agentState
 			}
 			continue
 		}
+
+		a.centralLogsEnabled = pollData.Telemetry.LogsEnabled
 
 		a.logger.Info(
 			"Central Control Poll succeeded",
