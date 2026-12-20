@@ -1,7 +1,5 @@
 # Historical NADI Helper Bootstrap Design — Deprecated
 
-<badge-placeholder>
-
 This document described an earlier APT repository, OpenPGP archive key, signed release manifest, detached signature, checksum, and infrastructure-preinstalled bootstrap design.
 
 **It is not a current installation procedure and must not be followed.** The current Agent repository no longer contains the APT bootstrap executable, APT package, APT publication workflow, or Ansible bootstrap role.

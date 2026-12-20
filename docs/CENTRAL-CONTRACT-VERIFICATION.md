@@ -49,7 +49,7 @@ The batch includes `agent_instance_id`, batch identity, protocol version, timest
 
 Central validates the registered/installed Agent identity, record schema, recognized stream, capability mapping, server/application scope, application ownership and approval/active state. A recognized stream without an approved capability mapping is rejected and is not persisted. Log streams pass Central sanitization before ingestion.
 
-The current 15 mapped streams and two recognized-but-unmapped streams are documented in [the telemetry stream matrix](../../nadi-central/docs/api/telemetry-stream-matrix-v1.0.md) in the Central repository.
+The current 15 mapped streams and two recognized-but-unmapped streams are documented in [the telemetry stream matrix](https://github.com/simfinance/nadi-central/blob/main/docs/api/telemetry-stream-matrix-v1.0.md) in the Central repository.
 
 ## Release manifest
 
