@@ -29,7 +29,7 @@ Central exposes:
 
 The request contains only `agent_instance_id`. It is rate-limited and does not require a bearer token.
 
-The response contains Agent identity/status/version, a 30-second poll interval, and application registration/activation/monitoring state. `monitoring_enabled` is true only when registration is approved, activation is active, monitoring is active, and the application is not suspended.
+The response contains Agent identity/status/version, a 30-second poll interval, application registration/activation/monitoring state, and `telemetry.logs_enabled` from Central's `NADI_TELEMETRY_LOGS_ENABLED` configuration. `monitoring_enabled` is true only when registration is approved, activation is active, monitoring is active, and the application is not suspended. The Agent requires both this Central log switch and its local `NADI_AGENT_LOG_TELEMETRY_ENABLED` option before collecting log/event streams.
 
 The Agent continues Control Poll while applications are pending. This is control-plane status polling, not operational heartbeat or telemetry.
 

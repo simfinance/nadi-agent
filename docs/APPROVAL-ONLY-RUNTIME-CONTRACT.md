@@ -71,7 +71,7 @@ The Central registry also recognizes `nginx_access_logs` and `nginx_http_request
 
 The Bridge event collector bounds its in-memory event queue to 100 entries. Event records contain timestamp, event type and severity; exception messages and request payloads are not included. Queue and scheduler dedicated streams currently carry aggregate metric groups, not individual job/task event histories.
 
-System/Nginx logs are opt-in. `NADI_AGENT_SYSTEM_LOG_TELEMETRY_ENABLED=true` requires `NADI_AGENT_NGINX_ERROR_LOG_PATH`; the default is disabled. Application log telemetry is enabled by default and can be disabled with `NADI_AGENT_LOG_TELEMETRY_ENABLED=false`.
+Central exposes its global log-ingestion setting as `data.telemetry.logs_enabled` in Control Poll; it defaults to false. Application logs and events are collected only when Central reports logs enabled and the local Agent setting `NADI_AGENT_LOG_TELEMETRY_ENABLED=true` (local default true). Nginx/system logs additionally require `NADI_AGENT_SYSTEM_LOG_TELEMETRY_ENABLED=true` and an explicit `NADI_AGENT_NGINX_ERROR_LOG_PATH`; they are disabled by default.
 
 ## Data handling and delivery
 
