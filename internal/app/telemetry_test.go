@@ -282,46 +282,45 @@ func TestBuildApplicationLogInputsRejectsInvalidBridgeSummary(t *testing.T) {
 	}
 }
 
-
 func TestLogTelemetryRequiresBothCentralAndAgentSettings(t *testing.T) {
-    tests := []struct {
-        name               string
-        agentEnabled       bool
-        centralEnabled     bool
-        expected           bool
-    }{
-        {
-            name:           "Central gate disabled",
-            agentEnabled:   true,
-            centralEnabled: false,
-            expected:       false,
-        },
-        {
-            name:           "Agent local setting disabled",
-            agentEnabled:   false,
-            centralEnabled: true,
-            expected:       false,
-        },
-        {
-            name:           "both gates enabled",
-            agentEnabled:   true,
-            centralEnabled: true,
-            expected:       true,
-        },
-    }
+	tests := []struct {
+		name           string
+		agentEnabled   bool
+		centralEnabled bool
+		expected       bool
+	}{
+		{
+			name:           "Central gate disabled",
+			agentEnabled:   true,
+			centralEnabled: false,
+			expected:       false,
+		},
+		{
+			name:           "Agent local setting disabled",
+			agentEnabled:   false,
+			centralEnabled: true,
+			expected:       false,
+		},
+		{
+			name:           "both gates enabled",
+			agentEnabled:   true,
+			centralEnabled: true,
+			expected:       true,
+		},
+	}
 
-    for _, test := range tests {
-        t.Run(test.name, func(t *testing.T) {
-            agent := &App{
-                config: config.Config{
-                    LogTelemetryEnabled: test.agentEnabled,
-                },
-                centralLogsEnabled: test.centralEnabled,
-            }
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			agent := &App{
+				config: config.Config{
+					LogTelemetryEnabled: test.agentEnabled,
+				},
+				centralLogsEnabled: test.centralEnabled,
+			}
 
-            if actual := agent.logTelemetryAllowed(); actual != test.expected {
-                t.Fatalf("logTelemetryAllowed() = %t, want %t", actual, test.expected)
-            }
-        })
-    }
+			if actual := agent.logTelemetryAllowed(); actual != test.expected {
+				t.Fatalf("logTelemetryAllowed() = %t, want %t", actual, test.expected)
+			}
+		})
+	}
 }

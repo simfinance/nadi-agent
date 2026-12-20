@@ -235,41 +235,40 @@ func TestEndpointURLAllowsOnlyTheKnownNestedApplicationLogsRoute(t *testing.T) {
 	}
 }
 
-
 func TestCollectDoesNotFetchEventsWithoutLogTelemetryCapability(t *testing.T) {
-    calledEvents := false
+	calledEvents := false
 
-    server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-        writer.Header().Set("Content-Type", "application/json")
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
 
-        switch request.URL.Path {
-        case "/_nadi/v1/health":
-            _, _ = writer.Write([]byte(`{"success":true,"data":{"status":"ok"}}`))
-        case "/_nadi/v1/info":
-            _, _ = writer.Write([]byte(`{"success":true,"data":{"application_name":"Portal","environment":"production","laravel_version":"13.0","php_version":"8.4"}}`))
-        case "/_nadi/v1/metrics":
-            _, _ = writer.Write([]byte(`{"success":true,"data":{"status":"ok"}}`))
-        case "/_nadi/v1/events":
-            calledEvents = true
-            _, _ = writer.Write([]byte(`{"success":true,"data":{"status":"available","events":[],"dropped_total":0}}`))
-        default:
-            http.NotFound(writer, request)
-        }
-    }))
-    defer server.Close()
+		switch request.URL.Path {
+		case "/_nadi/v1/health":
+			_, _ = writer.Write([]byte(`{"success":true,"data":{"status":"ok"}}`))
+		case "/_nadi/v1/info":
+			_, _ = writer.Write([]byte(`{"success":true,"data":{"application_name":"Portal","environment":"production","laravel_version":"13.0","php_version":"8.4"}}`))
+		case "/_nadi/v1/metrics":
+			_, _ = writer.Write([]byte(`{"success":true,"data":{"status":"ok"}}`))
+		case "/_nadi/v1/events":
+			calledEvents = true
+			_, _ = writer.Write([]byte(`{"success":true,"data":{"status":"available","events":[],"dropped_total":0}}`))
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer server.Close()
 
-    collector := &Collector{client: server.Client()}
-    snapshot := collector.Collect(
-        context.Background(),
-        server.URL,
-        []string{CapabilityApplicationMetrics},
-        time.Now().UTC(),
-    )
+	collector := &Collector{client: server.Client()}
+	snapshot := collector.Collect(
+		context.Background(),
+		server.URL,
+		[]string{CapabilityApplicationMetrics},
+		time.Now().UTC(),
+	)
 
-    if calledEvents {
-        t.Fatal("Bridge events must not be collected while log telemetry is disabled")
-    }
-    if snapshot.Events.Status != StatusNotEnabled {
-        t.Fatalf("expected events to remain not_enabled, got %q", snapshot.Events.Status)
-    }
+	if calledEvents {
+		t.Fatal("Bridge events must not be collected while log telemetry is disabled")
+	}
+	if snapshot.Events.Status != StatusNotEnabled {
+		t.Fatalf("expected events to remain not_enabled, got %q", snapshot.Events.Status)
+	}
 }

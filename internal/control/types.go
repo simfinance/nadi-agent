@@ -13,12 +13,12 @@ type PollEnvelope struct {
 }
 
 type PollData struct {
-	Agent        AgentInfo       `json:"agent"`
-	Control      ControlInfo     `json:"control"`
-	Applications []Application   `json:"applications"`
-	Commands     []Command       `json:"commands"`
-	Telemetry    TelemetryInfo   `json:"telemetry"`
-	ServerTime   string          `json:"server_time"`
+	Agent        AgentInfo     `json:"agent"`
+	Control      ControlInfo   `json:"control"`
+	Applications []Application `json:"applications"`
+	Commands     []Command     `json:"commands"`
+	Telemetry    TelemetryInfo `json:"telemetry"`
+	ServerTime   string        `json:"server_time"`
 }
 
 type TelemetryInfo struct {
