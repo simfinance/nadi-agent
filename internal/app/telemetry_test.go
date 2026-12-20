@@ -8,6 +8,7 @@ import (
 	"nadi-agent/internal/activation"
 	"nadi-agent/internal/appmonitor"
 	"nadi-agent/internal/appspool"
+	"nadi-agent/internal/config"
 )
 
 func TestApplicationTelemetryAllowed(t *testing.T) {
