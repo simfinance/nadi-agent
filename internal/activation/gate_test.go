@@ -43,12 +43,16 @@ func TestEvaluateRequiresCentralActiveStatuses(t *testing.T) {
 }
 
 func TestValidateAgentMonitoringStateRequiresInstalled(t *testing.T) {
-	err := ValidateAgentMonitoringState(control.AgentInfo{InstallationState: "registered"})
+	err := ValidateAgentMonitoringState(control.AgentInfo{Status: "approved", InstallationState: "registered"})
 	if err == nil {
 		t.Fatal("expected non-installed Agent to be rejected")
 	}
 
-	if err := ValidateAgentMonitoringState(control.AgentInfo{InstallationState: "installed"}); err != nil {
+	if err := ValidateAgentMonitoringState(control.AgentInfo{Status: "pending", InstallationState: "installed"}); err == nil {
+		t.Fatal("expected pending Agent registration to be rejected")
+	}
+
+	if err := ValidateAgentMonitoringState(control.AgentInfo{Status: "approved", InstallationState: "installed"}); err != nil {
 		t.Fatalf("expected installed Agent to pass: %v", err)
 	}
 }
