@@ -60,7 +60,7 @@ State files are written atomically under `/run/nadi/bridge-state/<application-id
 
 Protocol version 1 contains `protocol_version`, `application_id`, `application_key`, `activation_state`, `monitoring_enabled`, `capabilities`, `observed_at`, and `valid_until`.
 
-The Agent publishes an inactive state before approval. After Central reports registration approved, activation active, monitoring active, and `monitoring_enabled=true`, it publishes `activation_state=active` and `monitoring_enabled=true`.
+The Agent publishes an inactive state before approval. Central starts the Agent with status `pending`; approval of the first application changes the Agent status to `approved`. After Control Poll reports Agent status approved plus application registration approved, activation active, monitoring active, and `monitoring_enabled=true`, the Agent publishes `activation_state=active` and `monitoring_enabled=true`.
 
 The assertion lifetime is at most five minutes. A missing, malformed, stale, expired, or identity-mismatched state denies Bridge access. There is no signature or grant acknowledgement field.
 

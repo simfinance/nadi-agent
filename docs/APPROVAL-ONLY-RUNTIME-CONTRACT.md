@@ -24,7 +24,7 @@ There is no supported NADI APT repository, separate APT bootstrap package, enrol
 - `agent_instance_id` is a public UUID identity, not a secret or authentication credential.
 - Enrollment is initiated by the Agent and sent to Central over HTTPS.
 - Enrollment includes a request UUID, server metadata, Agent identity/version metadata, and application metadata.
-- Central creates or reuses the Agent identity and registers each application as pending.
+- Central creates a new Agent with status `pending` (or reuses the existing Agent without downgrading an already approved status) and registers each new application as pending.
 - Central returns server, Agent, application and endpoint identity metadata; it does not issue bearer credentials or grants.
 - Re-running enrollment with the same Agent instance identity reuses the registered Agent. Application keys must remain associated with that Agent.
 
@@ -35,7 +35,7 @@ The current Central implementation does not require an enrollment token. The pub
 1. The Agent registers the server and applications.
 2. Central stores registrations as pending; application activation remains pending and monitoring remains dormant.
 3. The Agent polls the Control API every 30 seconds using `agent_instance_id`.
-4. A Central administrator approves the Agent/application records through the administrative workflow.
+4. A Central administrator approves an application registration through the administrative workflow. The first approved application also changes its parent Agent status from `pending` to `approved`; every application remains independently gated.
 5. Control Poll reports the application registration, activation and monitoring states, plus `monitoring_enabled`.
 6. Operational collection and telemetry delivery start only when Central reports registration approved, activation active, monitoring active, and monitoring enabled.
 
@@ -45,7 +45,7 @@ All Agent-to-Central communication is outbound HTTPS initiated by the Agent. Cen
 
 ## Telemetry scope and current implementation
 
-Server-level telemetry is collected once per server after at least one application attached to that Agent is approved and active. Application telemetry is scoped to the exact Central application UUID and remains independently gated.
+The Agent runtime and Central telemetry authorization both require Agent status `approved`. The first approved application changes the Agent to `approved`; server-level telemetry is then collected once per server after at least one attached application is approved and active. Application telemetry is scoped to the exact Central application UUID and remains independently gated.
 
 The current Central registry and Go Agent capability mapping support these streams:
 

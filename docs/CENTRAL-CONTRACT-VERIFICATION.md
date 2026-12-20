@@ -17,7 +17,7 @@ The request contains:
 
 There is no enrollment token or Authorization bearer credential.
 
-Central identifies an existing Agent by `agent_instance_id`. It creates a server and Agent record for a new identity, or reuses the existing Agent identity. Each application key must belong to the same Agent; a key already attached to another Agent is rejected. Applications are created pending, activation pending and monitoring dormant. Central stores the application base URL with the `/_nadi/v1` endpoint prefix.
+Central identifies an existing Agent by `agent_instance_id`. It creates a server and Agent record with status `pending` for a new identity, or reuses the existing Agent identity without downgrading an already approved status. Each application key must belong to the same Agent; a key already attached to another Agent is rejected. Applications are created pending, activation pending and monitoring dormant. Central stores the application base URL with the `/_nadi/v1` endpoint prefix.
 
 The response contains server ID, Agent ID, Agent instance ID, Control Poll URL/interval, and per-application IDs, keys, names, registration/activation/monitoring states and endpoint URLs. It does not return Agent or application credentials.
 
@@ -35,7 +35,7 @@ The Agent continues Control Poll while applications are pending. This is control
 
 ## Administrator approval
 
-Approval is a manual Central administrative action. Pending applications remain dormant. The Agent does not start operational collection merely because enrollment succeeded. It starts only after Control Poll reports approved/active state and monitoring enabled.
+Approval is a manual Central administrative action on an application registration. Approving the first application also changes its parent Agent status to `approved`; additional applications remain independently pending until separately approved. Pending applications remain dormant. The Agent does not start operational collection merely because enrollment succeeded. It starts only after Control Poll reports approved/active state and monitoring enabled.
 
 Server-scoped telemetry is accepted only after at least one application owned by the Agent is approved and active. Application-scoped telemetry must reference an application owned by the Agent and that exact application must be approved and active.
 
@@ -47,7 +47,7 @@ Central exposes:
 
 The batch includes `agent_instance_id`, batch identity, protocol version, timestamps and records. The Agent sends it over HTTPS without a bearer Authorization header.
 
-Central validates the registered/installed Agent identity, record schema, recognized stream, capability mapping, server/application scope, application ownership and approval/active state. A recognized stream without an approved capability mapping is rejected and is not persisted. Log streams pass Central sanitization before ingestion.
+Central validates that the Agent is installed and has status `approved`, plus the record schema, recognized stream, capability mapping, server/application scope, application ownership and approval/active state. A recognized stream without an approved capability mapping is rejected and is not persisted. Log streams pass Central sanitization before ingestion.
 
 The current 15 mapped streams and two recognized-but-unmapped streams are documented in [the telemetry stream matrix](https://github.com/simfinance/nadi-central/blob/main/docs/api/telemetry-stream-matrix-v1.0.md) in the Central repository.
 

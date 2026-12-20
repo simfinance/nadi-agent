@@ -49,7 +49,7 @@ Custom application metrics are allowlisted by the Bridge configuration. No arbit
 
 The Agent service runs as the dedicated non-root `nadi-agent` account. The privileged installer/helper provisions systemd units, local state, Bridge mappings, and the root-owned activation-state broker.
 
-The Agent does not send application telemetry before Central approval. The local spool preserves pending telemetry for retry after approval or temporary connectivity loss.
+A new Agent starts with Central status `pending`. Approving its first application registration also changes the Agent status to `approved`; every application remains independently gated. The Agent performs no operational collection or telemetry delivery while its Agent status is pending. The local spool preserves pending telemetry for retry after approval or temporary connectivity loss.
 
 ## Development and validation
 
