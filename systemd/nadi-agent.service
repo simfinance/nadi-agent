@@ -10,6 +10,7 @@ User=nadi-agent
 Group=nadi-agent
 EnvironmentFile=-/etc/nadi/agent.env
 Environment=NADI_STATE_DIR=/var/lib/nadi/state
+ExecStartPre=/opt/nadi/bin/nadi-agent --enroll
 ExecStart=/opt/nadi/bin/nadi-agent
 Restart=on-failure
 RestartSec=10s
