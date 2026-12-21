@@ -50,16 +50,41 @@ When implemented, the Agent Core installer must:
 - Automatic changes to Nginx, firewall, PHP-FPM, Supervisor, or unrelated business services.
 - Treating installation or successful registration as Central approval.
 
+## Installer operations
+
+The repository installer supports these modes:
+
+- Default / `--install`: fresh installation or idempotent update.
+- `--update`: download and install the latest compatible stable release while preserving existing identity and spool.
+- `--status`: show the systemd service status.
+- `--uninstall`: stop and disable the service, remove the service unit and program binary, and preserve `/etc/nadi`, `/var/lib/nadi`, identity, state, and telemetry spool.
+
+Examples:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash -s -- --update
+curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash -s -- --status
+curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash -s -- --uninstall
+```
+
+The systemd service runs `nadi-agent --enroll` as `ExecStartPre`. Registration is idempotent: an existing registered identity is retained, and an incomplete registration request is retried from its persisted request body when the service restarts. The service starts host monitoring only after Central approval.
+
 ## Current implementation status
 
 The Agent Core runtime has been aligned to the host-only producer contract. It registers Agent Core without a Laravel application manifest, gates host telemetry on Central's Agent Core approval state, and sends only host/server telemetry. The legacy privileged provisioning helper, Laravel Bridge handoff broker, Laravel application collector, and application spool have been removed from the Agent Core runtime source tree.
 
-The standalone `install.sh`, release workflow, published AMD64/ARM64 assets, and disposable-host installation validation remain incomplete. The target customer command above is therefore not yet executable or production-ready.
+The standalone `install.sh` and tagged-release workflow are now implemented in source. The workflow publishes these assets for a release tag `vX.Y.Z`:
+
+- `nadi-agent-linux-amd64`
+- `nadi-agent-linux-arm64`
+- `SHA256SUMS`
+
+No release has yet been produced by the new workflow. Older release assets belong to the retired provisioning architecture and are not compatible with this installer. The target customer command remains unavailable for production use until a new release passes CI, publishes the matching assets, and completes disposable-host installation and Central integration validation.
 
 ## Release and operational requirements
 
-- Publish separate, versioned Linux AMD64 and ARM64 binaries as GitHub Release assets.
-- Publish a matching SHA-256 checksum file for the release assets.
+- Publish separate, versioned Linux AMD64 and ARM64 binaries as GitHub Release assets using the exact names above.
+- Publish a matching SHA-256 checksum file for both release assets.
 - Keep the installer idempotent and fail with a clear message on unsupported systems or checksum mismatch.
 - Do not overwrite an existing identity or delete the local spool during update.
 - Uninstall must stop/disable the service and remove program files only when explicitly requested; preserve state/spool by default.
