@@ -24,9 +24,11 @@ The approved target customer command is:
 curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash
 ```
 
-**Important:** this is the approved target interface, not yet a supported executable installation command. Do not run it until `install.sh`, the release workflow, and GitHub Release assets have been implemented and published. The maintainers will publish the exact release-specific installation instructions when those prerequisites are ready.
+**Availability:** the standalone installer and tagged-release workflow are now implemented in the repository. The command is still not production-ready until a new compatible release is published with the AMD64/ARM64 binaries and `SHA256SUMS`. Older release assets were produced by the retired provisioning architecture and must not be used with this installer.
 
-The installer is intended to detect the supported Linux architecture, download the matching AMD64 or ARM64 binary, verify its SHA-256 checksum, configure a non-root system service, and register Agent Core with Central. A new registration remains pending until a Central administrator approves it.
+The installer detects Ubuntu/systemd and the supported CPU architecture, downloads the matching binary, verifies its SHA-256 checksum, configures a non-root system service, and registers Agent Core with Central. A new registration remains pending until a Central administrator approves it.
+
+The same script supports `--update`, `--status`, and `--uninstall`. Uninstall removes the service and program binary but preserves configuration, identity, state, and telemetry spool by default.
 
 ### Laravel Agent is installed separately
 
