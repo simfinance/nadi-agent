@@ -60,6 +60,16 @@ func BuildRequest(agentState state.State, token string, manifest Manifest) ([]by
 		return nil, "", err
 	}
 
+	return buildRequest(agentState, manifest)
+}
+
+func BuildCoreRequest(agentState state.State) ([]byte, string, error) {
+	return buildRequest(agentState, Manifest{
+		Applications: []ApplicationInput{},
+	})
+}
+
+func buildRequest(agentState state.State, manifest Manifest) ([]byte, string, error) {
 	requestID, err := newUUID()
 	if err != nil {
 		return nil, "", fmt.Errorf("generate enrollment request ID: %w", err)
@@ -88,6 +98,7 @@ func BuildRequest(agentState state.State, token string, manifest Manifest) ([]by
 			AgentInstanceID: agentState.AgentInstanceID,
 			AgentVersion:    version.Agent,
 			ProtocolVersion: version.Protocol,
+			CoreInstalled:   true,
 		},
 		Applications: manifest.Applications,
 	}
