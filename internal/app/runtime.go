@@ -36,48 +36,29 @@ func (a *App) evaluateRuntimeGates(
 	now time.Time,
 ) (bool, map[string]activation.GateDecision) {
 	if err := activation.ValidateAgentMonitoringState(pollData.Agent); err != nil {
-		a.logger.Warn("Runtime Activation Gate is closed for all applications", "reason", err)
+		a.logger.Warn("Agent Core host telemetry gate is closed", "reason", err)
 		return false, map[string]activation.GateDecision{}
 	}
 
-	polledApplications := make(map[string]*control.Application, len(pollData.Applications))
-	for index := range pollData.Applications {
-		application := &pollData.Applications[index]
-		polledApplications[application.ApplicationID] = application
+	decision := activation.GateDecision{
+		Enabled:    true,
+		Reason:     "Agent Core is approved and installed",
+		ApprovalID: "central-approved",
+		Capabilities: []string{
+			"server_metrics",
+			"system_logs",
+		},
 	}
 
-	serverMetricsAllowed := false
-	decisions := make(map[string]activation.GateDecision, len(current.Applications))
+	a.logger.Info(
+		"Agent Core host telemetry gate is open",
+		"agent_instance_id", pollData.Agent.AgentInstanceID,
+		"capabilities", decision.Capabilities,
+	)
 
-	for _, application := range current.Applications {
-		decision := (&activation.Gate{}).Evaluate(
-			application,
-			polledApplications[application.ApplicationID],
-		)
-
-		decisions[application.ApplicationID] = decision
-		if !decision.Enabled {
-			a.logger.Info(
-				"Runtime Activation Gate closed; collectors must remain stopped",
-				"application_id", application.ApplicationID,
-				"reason", decision.Reason,
-			)
-			continue
-		}
-
-		a.logger.Info(
-			"Runtime Activation Gate open",
-			"application_id", application.ApplicationID,
-			"approval_marker", decision.ApprovalID,
-			"capabilities", decision.Capabilities,
-		)
-
-		if hasCapability(decision.Capabilities, "server_metrics") {
-			serverMetricsAllowed = true
-		}
+	return true, map[string]activation.GateDecision{
+		"__host__": decision,
 	}
-
-	return serverMetricsAllowed, decisions
 }
 
 func (a *App) logTelemetryAllowed() bool {
