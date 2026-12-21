@@ -32,6 +32,7 @@ type AgentInfo struct {
 	AgentInstanceID string `json:"agent_instance_id"`
 	AgentVersion    string `json:"agent_version"`
 	ProtocolVersion string `json:"protocol_version"`
+	CoreInstalled   bool   `json:"core_installed"`
 }
 
 type Response struct {
