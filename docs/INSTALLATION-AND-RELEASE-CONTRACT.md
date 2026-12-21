@@ -1,0 +1,65 @@
+# NADI Agent Core Installation Decision
+
+- Status: **Approved — current customer installation policy**
+- Decision date: 2026-12-21
+- Applies to: NADI Agent Core distribution and installation
+- Related authority: [NADI Technical Decision v1.0](NADI-TECHNICAL-DECISION-v1.0.md)
+
+## Decision
+
+NADI Agent Core has its own standalone installation path. It is not installed by Composer or by the Laravel Agent Artisan command.
+
+The intended customer installation experience is one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash
+```
+
+**Availability notice:** this command is the approved target interface. It must not be advertised as executable until `install.sh`, the release workflow, and published GitHub Release assets are implemented and verified. Until then, use only a release-specific installation procedure explicitly published by the maintainers.
+
+NADI Laravel Agent remains a separate Laravel package:
+
+```bash
+composer require nadi/laravel-agent
+php artisan nadi:install
+```
+
+The Laravel Agent installer installs/configures only the Laravel application producer. It must not download, install, upgrade, or require NADI Agent Core. Agent Core and Laravel Agent are independent telemetry producers and each sends its own telemetry directly to Central.
+
+## Installer responsibilities
+
+When implemented, the Agent Core installer must:
+
+1. Detect and validate the supported Linux distribution, systemd availability, and CPU architecture before making changes.
+2. Select the matching Linux AMD64 or ARM64 artifact from a published GitHub Release.
+3. Download the binary and its SHA-256 checksum over HTTPS and verify the checksum before installation.
+4. Install the binary into the documented system location and create/validate a dedicated non-root `nadi-agent` runtime account.
+5. Create only the directories and systemd unit required by Agent Core.
+6. Configure the Central URL with the documented default and allow an explicit operator override.
+7. Register Agent Core with Central using its stable public `agent_instance_id`.
+8. Leave the registration pending until a Central administrator approves it.
+9. Enable and start the service after successful local setup; the runtime must continue control polling while approval is pending and must not send host telemetry until Central approves the Agent Core scope.
+10. Provide clear status, update, and uninstall instructions without deleting identity or telemetry data unexpectedly.
+
+## Explicitly excluded from the installer
+
+- Composer, PHP, Laravel, or Artisan as Agent Core installation prerequisites.
+- Installing Laravel Agent or modifying any Laravel application.
+- Enrollment tokens, bearer credentials, payload signing, signed Activation Grants, or complex key lifecycle setup.
+- Mandatory release-signature infrastructure. SHA-256 verification of the published release asset is the approved distribution integrity check for this simple installation path.
+- Automatic changes to Nginx, firewall, PHP-FPM, Supervisor, or unrelated business services.
+- Treating installation or successful registration as Central approval.
+
+## Release and operational requirements
+
+- Publish separate, versioned Linux AMD64 and ARM64 binaries as GitHub Release assets.
+- Publish a matching SHA-256 checksum file for the release assets.
+- Keep the installer idempotent and fail with a clear message on unsupported systems or checksum mismatch.
+- Do not overwrite an existing identity or delete the local spool during update.
+- Uninstall must stop/disable the service and remove program files only when explicitly requested; preserve state/spool by default.
+- Document the supported Ubuntu/systemd baseline and the exact release asset naming convention.
+- Validate fresh install, repeat install, update, uninstall, pending approval, approval transition, retry, and direct Central telemetry delivery on disposable supported hosts before calling the installer production-ready.
+
+## Decision boundaries
+
+This document changes the Agent Core installation and distribution experience only. It does not change Central's registration/approval contract or the independent Composer + Artisan installation of NADI Laravel Agent.
