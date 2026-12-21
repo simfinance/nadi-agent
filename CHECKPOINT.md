@@ -136,3 +136,7 @@ Run pada commit `d93059d4e372e2f3105e9b24a6d3207868f3395f` berakhir **success**.
 6. Setelah seluruh release gate lulus, baru umumkan perintah instalasi satu baris sebagai jalur produksi.
 
 ---
+
+## Koreksi append-only — timestamp commit checkpoint
+
+Timestamp commit GitHub yang menyimpan entry di atas adalah **2026-12-22 06:04:08 WIB (UTC+07:00)**. Timestamp ini menjadi waktu penyimpanan checkpoint yang otoritatif.
