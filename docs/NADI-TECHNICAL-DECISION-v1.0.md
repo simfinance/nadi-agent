@@ -144,7 +144,7 @@ Do not replace the removed mechanisms with a similarly complex custom protocol. 
 
 A release is not considered complete until these behaviors are tested:
 
-1. Composer installation and `php artisan nadi:install` complete without manual token or signing-key setup.
+1. Agent Core installs through its standalone GitHub installer (once published), while each Laravel application installs independently through Composer and `php artisan nadi:install`; neither path installs or requires the other producer.
 2. Installation registers the producer(s) but leaves them pending until administrator approval.
 3. Pending or suspended Agent Core cannot send host telemetry.
 4. Pending or suspended Laravel Agent/application cannot send application telemetry.
