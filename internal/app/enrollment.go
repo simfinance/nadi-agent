@@ -11,7 +11,7 @@ import (
 	"nadi-agent/internal/state"
 )
 
-func (a *App) Enroll(ctx context.Context, manifestPath string) error {
+func (a *App) Enroll(ctx context.Context, _ string) error {
 	store, err := state.Open(a.config.StateDir)
 	if err != nil {
 		return fmt.Errorf("initialize local state: %w", err)
@@ -28,12 +28,7 @@ func (a *App) Enroll(ctx context.Context, manifestPath string) error {
 			return errors.New("this Agent is already enrolled; refusing to create a second Enrollment request")
 		}
 
-		manifest, err := enrollment.ReadManifest(manifestPath)
-		if err != nil {
-			return err
-		}
-
-		body, requestID, err := enrollment.BuildRequest(agentState, "", manifest)
+		body, requestID, err := enrollment.BuildCoreRequest(agentState)
 		if err != nil {
 			return err
 		}
@@ -49,7 +44,7 @@ func (a *App) Enroll(ctx context.Context, manifestPath string) error {
 		a.logger.Info(
 			"Enrollment request prepared and persisted",
 			"request_id", requestID,
-			"applications", len(manifest.Applications),
+			"producer_scope", "agent_core",
 		)
 	} else {
 		a.logger.Warn(
@@ -79,7 +74,7 @@ func (a *App) Enroll(ctx context.Context, manifestPath string) error {
 		return fmt.Errorf("decode Central Enrollment response: %w", err)
 	}
 
-	updatedState, err := enrollment.ApplyResponse(agentState, response, request.Applications)
+	updatedState, err := enrollment.ApplyResponse(agentState, response, nil)
 	if err != nil {
 		return err
 	}
@@ -92,7 +87,7 @@ func (a *App) Enroll(ctx context.Context, manifestPath string) error {
 		"NADI Agent Enrollment completed",
 		"agent_id", updatedState.CentralAgentID,
 		"server_id", updatedState.CentralServerID,
-		"applications", len(updatedState.Applications),
+		"producer_scope", "agent_core",
 		"poll_interval_seconds", updatedState.PollIntervalSeconds,
 	)
 
