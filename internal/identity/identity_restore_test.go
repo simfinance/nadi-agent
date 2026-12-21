@@ -268,3 +268,40 @@ func TestDecodeMachineIDCanonicalizesHexCase(t *testing.T) {
 		t.Fatal("equivalent hexadecimal machine IDs must decode to identical bytes")
 	}
 }
+
+
+func TestVerifyReadOnlyAcceptsStandaloneCoreIdentityWithoutApplications(t *testing.T) {
+	directory := t.TempDir()
+	store, err := state.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fingerprint, err := machineFingerprint()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expected := state.State{
+		AgentInstanceID:    "agent-instance-core-only",
+		MachineFingerprint: fingerprint,
+		CentralAgentID:     "central-agent",
+		CentralServerID:    "central-server",
+		EnrollmentStatus:   "registered",
+		Applications:       []state.EnrolledApplication{},
+	}
+	if err := store.Save(expected); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	actual, err := VerifyReadOnly(directory)
+	if err != nil {
+		t.Fatalf("standalone Core identity verification failed: %v", err)
+	}
+	if actual.AgentInstanceID != expected.AgentInstanceID {
+		t.Fatalf("Agent Core identity changed: got %q, want %q", actual.AgentInstanceID, expected.AgentInstanceID)
+	}
+}
