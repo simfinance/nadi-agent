@@ -6,7 +6,7 @@ import (
 	"nadi-agent/internal/state"
 )
 
-func TestApplyResponsePersistsRegistrationWithoutCredentials(t *testing.T) {
+func TestApplyResponsePersistsCoreRegistrationWithoutCredentials(t *testing.T) {
 	current := state.State{
 		AgentInstanceID:  "instance-123",
 		EnrollmentStatus: "unregistered",
@@ -17,39 +17,27 @@ func TestApplyResponsePersistsRegistrationWithoutCredentials(t *testing.T) {
 			ServerID:        "server-123",
 			AgentID:         "agent-123",
 			AgentInstanceID: "instance-123",
-			AgentStatus:     "registered",
+			AgentStatus:     "pending",
 			Control: ControlInfo{
 				PollURL:             "https://central.example.test/api/v1/nadi/agent/control/poll",
 				PollIntervalSeconds: 30,
 			},
-			Applications: []ApplicationResponse{
-				{
-					ApplicationID:      "application-123",
-					ApplicationKey:     "portal",
-					ApplicationName:    "Portal",
-					Environment:        "production",
-					RegistrationID:     "registration-123",
-					RegistrationStatus: "pending",
-					ActivationStatus:   "pending",
-					MonitoringStatus:   "dormant",
-					Endpoint:           "https://portal.example.test/_nadi/v1",
-				},
-			},
+			Applications: []ApplicationResponse{},
 		},
 	}
-	expected := []ApplicationInput{
-		{ApplicationKey: "portal", ApplicationName: "Portal", Environment: "production"},
-	}
 
-	updated, err := ApplyResponse(current, response, expected)
+	updated, err := ApplyResponse(current, response, nil)
 	if err != nil {
 		t.Fatalf("ApplyResponse returned error: %v", err)
 	}
 	if updated.PendingEnrollment != nil {
-		t.Fatal("pending Enrollment request was not cleared")
+		t.Fatal("pending registration request was not cleared")
 	}
 	if updated.EnrollmentStatus != "registered" {
-		t.Fatalf("unexpected Enrollment status: %q", updated.EnrollmentStatus)
+		t.Fatalf("unexpected local registration status: %q", updated.EnrollmentStatus)
+	}
+	if len(updated.Applications) != 0 {
+		t.Fatalf("Agent Core registration must not attach Laravel applications: %#v", updated.Applications)
 	}
 }
 
