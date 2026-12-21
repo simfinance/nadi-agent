@@ -1,3 +1,5 @@
+> **Current installation decision:** NADI Agent Core is installed independently using the standalone GitHub installer described in [Agent Core Installation Decision](INSTALLATION-AND-RELEASE-CONTRACT.md). It is not installed by Composer or `php artisan nadi:install`. The Laravel Agent remains a separate Composer + Artisan installation and does not install Agent Core. The one-line installer is a target interface and must not be used until its script and release assets are published and verified. Historical procedures below are retained for audit/reference only.
+
 # RESTORE Agent Identity — Recovery State Matrix
 
 Status: implementation checkpoint for Boundary 1. This document records the enforced local recovery behavior and its limits; it does not authorize re-enrollment, key replacement, state migration, or production deployment.
