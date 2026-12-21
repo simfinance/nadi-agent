@@ -39,6 +39,14 @@ This installs only the Laravel application telemetry producer. It does not insta
 
 ## Approval and delivery
 
+The development binary supports direct host registration with:
+
+```bash
+nadi-agent --enroll
+```
+
+Registration sends the server identity and public `agent_instance_id` with `core_installed=true`; it does not submit Laravel application manifests. The registration remains pending until Central approval. The runtime polls Central and opens the host telemetry gate only when the Agent Core is both installed and approved.
+
 - Central administrator approval is required before host telemetry is sent.
 - Agent Core uses its public `agent_instance_id` as an identifier, not as a secret.
 - Agent Core sends its own telemetry directly to Central over HTTPS/TLS.
