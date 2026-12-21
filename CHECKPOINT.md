@@ -74,3 +74,65 @@ Hasil seluruh tahapan pada commit kode di atas: **success**.
 
 - Nomor GitHub Actions run yang benar untuk URL verifikasi di atas adalah **#850** (bukan #834). Run #850 berakhir dengan status `success`.
 - Timestamp commit yang menyimpan checkpoint ini: **2026-12-21 20:08:51 WIB (UTC+07:00)**.
+
+---
+
+## Entry 2026-12-22 — Host-only runtime cleanup, release pipeline, dan installer standalone
+
+**Status:** Implementasi source selesai untuk tahap ini; CI validasi main branch lulus. Publikasi release dan validasi host nyata masih terbuka.
+
+**Waktu penyelesaian:** 2026-12-22 06:03:56 WIB (UTC+07:00)
+
+**Repository:** `simfinance/nadi-agent`  
+**Branch:** `main`  
+**Commit implementasi terakhir yang tervalidasi:** `d93059d4e372e2f3105e9b24a6d3207868f3395f`
+
+### Pekerjaan yang diselesaikan
+
+1. Menghapus legacy privileged provisioning helper beserta command `nadi-provision` dan seluruh package `internal/provision`.
+2. Menghapus Laravel Bridge handoff broker, client, service unit, dan package terkait.
+3. Menghapus Laravel application collector, application spool, application log adapter, dan test yang hanya relevan untuk jalur relay lama.
+4. Mempertahankan durable log deduplication yang masih dipakai oleh Nginx host-log collector.
+5. Menyederhanakan Agent Core runtime menjadi host producer: host metrics, Nginx logs, Central control polling, bounded spool, dan direct Central telemetry.
+6. Membatasi telemetry delivery Agent Core pada host/server scope. Pending legacy application-scope batch dibuang dan tidak diteruskan.
+7. Memperketat batas jumlah record batch host agar tidak melewati batas maksimum saat mengirim Nginx log entries.
+8. Membuat registrasi `nadi-agent --enroll` idempotent untuk pemanggilan berulang. Status registered dengan identitas/poll URL yang tidak lengkap ditolak agar tidak menyamarkan state yang rusak.
+9. Menambahkan `ExecStartPre=/opt/nadi/bin/nadi-agent --enroll` pada systemd service. Service dapat mencoba ulang registrasi pending ketika restart tanpa membuat registrasi duplikat setelah berhasil.
+10. Menambahkan `install.sh` standalone untuk Ubuntu/systemd AMD64 dan ARM64. Installer memverifikasi SHA-256, membuat akun non-root, memasang service, menjaga konfigurasi/identity/spool saat update, serta menyediakan mode `--update`, `--status`, dan `--uninstall`. Uninstall mempertahankan konfigurasi dan data lokal secara default.
+11. Menambahkan GitHub Actions release workflow berbasis tag `v*`, dengan unit/race tests, `go vet`, build Linux AMD64/ARM64, version stamping, dan asset `SHA256SUMS`. Tag dengan suffix hyphen dipublikasikan sebagai prerelease.
+12. Menambahkan validasi sintaks installer `bash -n install.sh` ke workflow CI.
+13. Memperbarui README, runtime contract, installation/release contract, dan supported-platform documentation. Installer telah ditandai executable (mode 100755).
+
+### Verifikasi CI
+
+GitHub Actions — [Go validation run #887](https://github.com/simfinance/nadi-agent/actions/runs/50920564715)
+
+Run pada commit `d93059d4e372e2f3105e9b24a6d3207868f3395f` berakhir **success**.
+
+- Installer shell syntax (`bash -n`): lulus.
+- gofmt: lulus.
+- Unit tests: lulus.
+- Race tests: lulus.
+- go vet: lulus.
+- Linux AMD64 build: lulus.
+- Linux ARM64 build: lulus.
+
+### Pekerjaan yang belum selesai / release gates
+
+- Release workflow belum dijalankan dengan tag baru; belum ada binary dan checksum yang diterbitkan oleh workflow baru.
+- Release assets lama berasal dari arsitektur provisioning yang sudah dipensiunkan. Assets tersebut tidak boleh digunakan oleh installer baru.
+- Belum dilakukan fresh install, repeat install, update, uninstall, dan preserve-state test pada disposable Ubuntu/systemd host.
+- Belum dilakukan validasi end-to-end dengan NADI Central aktual: registrasi pending, admin approval, control poll setelah approval, dan penerimaan telemetry host langsung.
+- Karena release assets kompatibel belum diterbitkan dan validasi host nyata belum selesai, perintah `curl .../install.sh | sudo bash` belum boleh dipromosikan sebagai instalasi produksi yang siap digunakan.
+- GitHub Release workflow telah ditambahkan ke source, tetapi hasil build dan publikasi tag belum terverifikasi melalui release run.
+
+### Langkah berikutnya
+
+1. Review script installer pada disposable Ubuntu AMD64 dan ARM64, termasuk kondisi Central tidak tersedia saat instalasi.
+2. Jalankan release workflow pada tag kandidat yang disetujui setelah validasi host.
+3. Periksa binary, version output, nama asset, dan checksum yang dipublikasikan.
+4. Uji fresh install dan upgrade dari instalasi legacy tanpa menghapus identity/spool secara tidak sengaja.
+5. Uji registrasi pending hingga admin Central approve, lalu pastikan host telemetry diterima Central dan tetap berhenti saat approval dicabut.
+6. Setelah seluruh release gate lulus, baru umumkan perintah instalasi satu baris sebagai jalur produksi.
+
+---
