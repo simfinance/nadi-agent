@@ -38,7 +38,7 @@ func New(cfg config.Config, logger *slog.Logger) *App {
 			cfg.CentralURL,
 			cfg.HTTPTimeout,
 		),
-		serverMetrics:      servermetrics.NewCollector(),
+		serverMetrics: servermetrics.NewCollector(),
 	}
 }
 
@@ -234,4 +234,3 @@ func (a *App) collectServerMetrics(agentState state.State) {
 		"spool_event_type", record.EventType,
 	)
 }
-
