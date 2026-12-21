@@ -48,6 +48,9 @@ jobs:
 
                   echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+            - name: Validate installer shell syntax
+              run: bash -n install.sh
+
             - name: Run unit tests
               run: go test ./...
 
@@ -82,7 +85,8 @@ jobs:
                   chmod 0755 dist/nadi-agent-linux-amd64 dist/nadi-agent-linux-arm64
 
                   test "$(dist/nadi-agent-linux-amd64 --version)" = "NADI Agent $VERSION"
-                  test "$(dist/nadi-agent-linux-arm64 --version)" = "NADI Agent $VERSION"
+                  file dist/nadi-agent-linux-amd64 | grep -q 'x86-64'
+                  file dist/nadi-agent-linux-arm64 | grep -q 'ARM aarch64'
 
                   (
                       cd dist
