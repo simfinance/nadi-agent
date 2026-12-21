@@ -50,6 +50,12 @@ When implemented, the Agent Core installer must:
 - Automatic changes to Nginx, firewall, PHP-FPM, Supervisor, or unrelated business services.
 - Treating installation or successful registration as Central approval.
 
+## Current implementation status
+
+The Agent Core development runtime is being aligned to the host-only producer contract. The current implementation registers an Agent Core producer without a Laravel application manifest and gates host telemetry on the Agent Core approval state returned by Central.
+
+The standalone `install.sh`, release workflow, published AMD64/ARM64 assets, and disposable-host installation validation remain incomplete. The target customer command above is therefore not yet executable or production-ready.
+
 ## Release and operational requirements
 
 - Publish separate, versioned Linux AMD64 and ARM64 binaries as GitHub Release assets.
