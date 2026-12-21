@@ -1,3 +1,5 @@
+> **Current installation decision:** NADI Agent Core is installed independently using the standalone GitHub installer described in [Agent Core Installation Decision](../INSTALLATION-AND-RELEASE-CONTRACT.md). It is not installed by Composer or `php artisan nadi:install`. The Laravel Agent remains a separate Composer + Artisan installation and does not install Agent Core. The one-line installer is a target interface and must not be used until its script and release assets are published and verified. Historical procedures below are retained for audit/reference only.
+
 # NADI Agent Core Functional Baseline v2.0 — Historical Scope Reference
 
 > **Architecture authority:** [NADI Technical Decision v1.0](../NADI-TECHNICAL-DECISION-v1.0.md).
