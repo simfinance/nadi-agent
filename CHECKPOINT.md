@@ -69,3 +69,8 @@ Hasil seluruh tahapan pada commit kode di atas: **success**.
 5. Lakukan validasi instalasi dan integrasi langsung dengan Central sebelum menyatakan installer tersedia.
 
 ---
+
+## Koreksi append-only — referensi verifikasi dan timestamp
+
+- Nomor GitHub Actions run yang benar untuk URL verifikasi di atas adalah **#850** (bukan #834). Run #850 berakhir dengan status `success`.
+- Timestamp commit yang menyimpan checkpoint ini: **2026-12-21 20:08:51 WIB (UTC+07:00)**.
