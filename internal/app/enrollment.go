@@ -25,7 +25,12 @@ func (a *App) Enroll(ctx context.Context, _ string) error {
 
 	if agentState.PendingEnrollment == nil {
 		if agentState.EnrollmentStatus == "registered" {
-			return errors.New("this Agent is already enrolled; refusing to create a second Enrollment request")
+			a.logger.Info(
+				"Agent Core is already registered; no duplicate registration request is needed",
+				"agent_instance_id", agentState.AgentInstanceID,
+				"agent_id", agentState.CentralAgentID,
+			)
+			return nil
 		}
 
 		body, requestID, err := enrollment.BuildCoreRequest(agentState)
