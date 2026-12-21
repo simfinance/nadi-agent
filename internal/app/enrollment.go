@@ -25,6 +25,12 @@ func (a *App) Enroll(ctx context.Context, _ string) error {
 
 	if agentState.PendingEnrollment == nil {
 		if agentState.EnrollmentStatus == "registered" {
+			if agentState.CentralAgentID == "" ||
+				agentState.CentralServerID == "" ||
+				agentState.ControlPollURL == "" {
+				return errors.New("registered Agent Core state is incomplete; restore or reconcile the local identity before starting the service")
+			}
+
 			a.logger.Info(
 				"Agent Core is already registered; no duplicate registration request is needed",
 				"agent_instance_id", agentState.AgentInstanceID,
