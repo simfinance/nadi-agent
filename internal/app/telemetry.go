@@ -50,6 +50,7 @@ func (a *App) deliverTelemetry(
 			return fmt.Errorf("read host telemetry spool: %w", err)
 		}
 
+	recordLoop:
 		for _, record := range records {
 			if len(inputs) >= telemetry.MaximumBatchRecords {
 				break
@@ -59,6 +60,9 @@ func (a *App) deliverTelemetry(
 			case "server_metrics":
 				if !serverMetricsAllowed {
 					continue
+				}
+				if len(inputs)+2 > telemetry.MaximumBatchRecords {
+					break recordLoop
 				}
 
 				data, err := json.Marshal(record.Payload)
@@ -97,7 +101,7 @@ func (a *App) deliverTelemetry(
 				}
 
 				if len(inputs)+len(record.Payload.NginxErrorLogs) > telemetry.MaximumBatchRecords {
-					break
+					break recordLoop
 				}
 
 				for index, entry := range record.Payload.NginxErrorLogs {
