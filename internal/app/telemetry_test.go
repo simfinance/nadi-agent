@@ -9,10 +9,10 @@ import (
 
 func TestServerStreamAllowedRequiresExactHostCapability(t *testing.T) {
 	tests := []struct {
-		name         string
-		stream       string
-		decisions    map[string]activation.GateDecision
-		expected     bool
+		name      string
+		stream    string
+		decisions map[string]activation.GateDecision
+		expected  bool
 	}{
 		{
 			name:   "server metrics capability",
