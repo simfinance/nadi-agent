@@ -39,6 +39,8 @@ This installs only the Laravel application telemetry producer. It does not insta
 
 ## Approval and delivery
 
+Agent Core runtime no longer includes the legacy privileged provisioning helper, Laravel Bridge handoff broker, or Laravel application collector/spool. Its executable runtime is limited to host collection, Central control polling, and direct host telemetry delivery. Laravel application collection and delivery remain the responsibility of the independently installed NADI Laravel Agent.
+
 The development binary supports direct host registration with:
 
 ```bash
