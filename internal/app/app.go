@@ -199,11 +199,10 @@ func (a *App) runControlPoll(ctx context.Context, store *state.Store, agentState
 			if stateErr != nil {
 				a.logger.Error("Unable to reload local state for Runtime Activation Gate; monitoring remains disabled", "error", stateErr)
 			} else {
+				// Agent Core is a host-level producer. Laravel application telemetry
+				// is collected and delivered independently by NADI Laravel Agent.
+				latestState.Applications = nil
 				serverMetricsAllowed, gateDecisions := a.evaluateRuntimeGates(latestState, pollData, time.Now().UTC())
-				if err := a.publishBridgeHandoff(&latestState, pollData, gateDecisions); err != nil {
-					a.logger.Warn("Bridge local handoff remains pending; Bridge authorization will fail closed", "error", err)
-				}
-				a.collectApplicationMetrics(ctx, latestState, gateDecisions)
 				if serverMetricsAllowed {
 					a.collectServerMetrics(latestState)
 				} else {
