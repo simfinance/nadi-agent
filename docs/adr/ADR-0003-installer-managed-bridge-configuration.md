@@ -1,4 +1,6 @@
-# ADR-0003: Installer-Managed Per-Application Bridge Configuration
+> **Current installation decision:** NADI Agent Core is installed independently using the standalone GitHub installer described in [Agent Core Installation Decision](../INSTALLATION-AND-RELEASE-CONTRACT.md). It is not installed by Composer or `php artisan nadi:install`. The Laravel Agent remains a separate Composer + Artisan installation and does not install Agent Core. The one-line installer is a target interface and must not be used until its script and release assets are published and verified. Historical procedures below are retained for audit/reference only.
+
+# Historical ADR-0003: Installer-Managed Per-Application Bridge Configuration — Superseded
 
 - Status: Accepted
 - Date: 2026-11-27
