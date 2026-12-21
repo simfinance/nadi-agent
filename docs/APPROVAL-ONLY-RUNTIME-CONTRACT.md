@@ -50,6 +50,11 @@ Agent Core may maintain its own bounded local spool and retry its own failed del
 
 ## Runtime behavior
 
+- The Agent Core registration request sets `agent.core_installed=true` and sends an empty applications array.
+- Agent Core registration does not discover, enroll, probe, collect, or relay Laravel application telemetry.
+- The development CLI registration command is `nadi-agent --enroll`; the standalone customer installer is not yet published.
+- Host telemetry collection is gated by the Agent Core registration status and installation state returned by Central.
+- The runtime does not publish Laravel Bridge activation handoff state.
 - Control polling may continue while telemetry is disabled so the Agent can learn when an administrator approves, suspends, or deactivates it.
 - Telemetry is sent only for approved and active host scopes.
 - Temporary delivery failures are retried without silently discarding pending data.
