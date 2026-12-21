@@ -269,7 +269,6 @@ func TestDecodeMachineIDCanonicalizesHexCase(t *testing.T) {
 	}
 }
 
-
 func TestVerifyReadOnlyAcceptsStandaloneCoreIdentityWithoutApplications(t *testing.T) {
 	directory := t.TempDir()
 	store, err := state.Open(directory)
