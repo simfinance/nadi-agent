@@ -23,9 +23,9 @@ Approved target command:
 curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash
 ```
 
-This command is not yet a supported executable path until `install.sh` and its matching GitHub Release assets are published and validated. Do not instruct customers to run it before that release gate is complete.
+The installer script and tagged-release workflow are now present in the repository. The command must not yet be treated as production-ready because the new workflow has not published a compatible release. Existing older release assets were built for the retired provisioning architecture and must not be used.
 
-The release must provide Linux AMD64 and ARM64 binaries and a SHA-256 checksum file. The installer must verify the selected artifact checksum before installing it. No detached release signature, enrollment token, bearer credential, or signing-key setup is required by the approved architecture.
+The new release must provide Linux AMD64 and ARM64 binaries named `nadi-agent-linux-amd64` and `nadi-agent-linux-arm64`, plus a matching `SHA256SUMS` file. The installer verifies the selected artifact checksum before installation. No detached release signature, enrollment token, bearer credential, or signing-key setup is required by the approved architecture.
 
 ## Laravel application compatibility and installation
 
