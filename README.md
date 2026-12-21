@@ -1,3 +1,5 @@
+> **Authoritative architecture:** [NADI Technical Decision v1.0](docs/NADI-TECHNICAL-DECISION-v1.0.md). This document governs the cross-repository roles, independent direct telemetry delivery by Agent Core and Laravel Agent, Central approval, installation, and the intentionally simple security model. If any statement below conflicts with it, the technical decision takes precedence.
+
 # NADI Agent
 
 The NADI Agent is the server-side monitoring process. Install one Agent per Linux server; it can monitor multiple registered Laravel applications on that host.
