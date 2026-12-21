@@ -52,7 +52,7 @@ When implemented, the Agent Core installer must:
 
 ## Current implementation status
 
-The Agent Core development runtime is being aligned to the host-only producer contract. The current implementation registers an Agent Core producer without a Laravel application manifest and gates host telemetry on the Agent Core approval state returned by Central.
+The Agent Core runtime has been aligned to the host-only producer contract. It registers Agent Core without a Laravel application manifest, gates host telemetry on Central's Agent Core approval state, and sends only host/server telemetry. The legacy privileged provisioning helper, Laravel Bridge handoff broker, Laravel application collector, and application spool have been removed from the Agent Core runtime source tree.
 
 The standalone `install.sh`, release workflow, published AMD64/ARM64 assets, and disposable-host installation validation remain incomplete. The target customer command above is therefore not yet executable or production-ready.
 
