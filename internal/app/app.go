@@ -12,6 +12,7 @@ import (
 	"nadi-agent/internal/config"
 	"nadi-agent/internal/control"
 	"nadi-agent/internal/identity"
+	"nadi-agent/internal/logdedupe"
 	"nadi-agent/internal/nginxlogs"
 	"nadi-agent/internal/servermetrics"
 	"nadi-agent/internal/spool"
@@ -25,6 +26,7 @@ type App struct {
 	controlHTTP        *control.Client
 	serverMetrics      *servermetrics.Collector
 	nginxErrorLogs     *nginxlogs.Collector
+	logDedupe          *logdedupe.Store
 	telemetrySpool     *spool.Store
 	telemetrySender    *telemetry.Sender
 	centralLogsEnabled bool
@@ -54,6 +56,12 @@ func (a *App) Run(ctx context.Context) error {
 		return fmt.Errorf("initialize telemetry spool: %w", err)
 	}
 	a.telemetrySpool = telemetrySpool
+
+	logDedupe, err := logdedupe.Open(filepath.Join(a.config.StateDir, "log-dedupe"))
+	if err != nil {
+		return fmt.Errorf("initialize durable host log fingerprint state: %w", err)
+	}
+	a.logDedupe = logDedupe
 
 	nginxLogPath := ""
 	if a.config.SystemLogTelemetryEnabled {
