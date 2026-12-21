@@ -26,7 +26,7 @@ func ApplyResponse(current state.State, response Response, expected []Applicatio
 	if data.AgentInstanceID != current.AgentInstanceID {
 		return current, errors.New("Enrollment response agent_instance_id does not match local Agent identity")
 	}
-	if data.AgentStatus != "registered" {
+	if data.AgentStatus != "pending" && data.AgentStatus != "approved" {
 		return current, fmt.Errorf("Enrollment response has unexpected agent_status %q", data.AgentStatus)
 	}
 	pollURL, err := url.ParseRequestURI(data.Control.PollURL)
@@ -35,9 +35,6 @@ func ApplyResponse(current state.State, response Response, expected []Applicatio
 	}
 	if data.Control.PollIntervalSeconds < 1 {
 		return current, errors.New("Enrollment response has an invalid control.poll_interval_seconds")
-	}
-	if len(data.Applications) < 1 {
-		return current, errors.New("Enrollment response contains no applications")
 	}
 	if len(expected) != len(data.Applications) {
 		return current, errors.New("Enrollment response application count does not match the submitted manifest")
@@ -85,7 +82,7 @@ func ApplyResponse(current state.State, response Response, expected []Applicatio
 	current.ControlPollURL = data.Control.PollURL
 	current.PollIntervalSeconds = data.Control.PollIntervalSeconds
 	current.Applications = applications
-	current.EnrollmentStatus = data.AgentStatus
+	current.EnrollmentStatus = "registered"
 	current.PendingEnrollment = nil
 
 	return current, nil
