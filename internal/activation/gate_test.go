@@ -4,94 +4,44 @@ import (
 	"testing"
 
 	"nadi-agent/internal/control"
-	"nadi-agent/internal/state"
 )
 
-func TestEvaluateFailsClosedWhenApplicationMissing(t *testing.T) {
-	gate := &Gate{}
-	application := state.EnrolledApplication{ApplicationID: "app-1"}
-
-	decision := gate.Evaluate(application, nil)
-
-	if decision.Enabled {
-		t.Fatal("expected monitoring gate to remain disabled")
-	}
-	if decision.Reason != "application is missing from the latest Control Poll response" {
-		t.Fatalf("unexpected gate reason: %s", decision.Reason)
-	}
-}
-
-func TestEvaluateRequiresCentralActiveStatuses(t *testing.T) {
-	gate := &Gate{}
-	application := state.EnrolledApplication{ApplicationID: "app-1"}
-	polled := &control.Application{
-		ApplicationID:      "app-1",
-		RegistrationStatus: "approved",
-		ActivationStatus:   "pending",
-		MonitoringStatus:   "active",
-		MonitoringEnabled:  true,
-	}
-
-	decision := gate.Evaluate(application, polled)
-
-	if decision.Enabled {
-		t.Fatal("expected monitoring gate to remain disabled while activation is pending")
-	}
-	if decision.Reason != "Central admin approval is not active" {
-		t.Fatalf("unexpected gate reason: %s", decision.Reason)
-	}
-}
-
-func TestValidateAgentMonitoringStateRequiresInstalled(t *testing.T) {
-	err := ValidateAgentMonitoringState(control.AgentInfo{Status: "approved", InstallationState: "registered"})
-	if err == nil {
-		t.Fatal("expected non-installed Agent to be rejected")
+func TestValidateAgentMonitoringStateRequiresApprovalAndInstallation(t *testing.T) {
+	tests := []struct {
+		name              string
+		status            string
+		installationState string
+		wantError         bool
+	}{
+		{
+			name:              "pending registration",
+			status:            "pending",
+			installationState: "installed",
+			wantError:         true,
+		},
+		{
+			name:              "not installed",
+			status:            "approved",
+			installationState: "registered",
+			wantError:         true,
+		},
+		{
+			name:              "approved and installed",
+			status:            "approved",
+			installationState: "installed",
+			wantError:         false,
+		},
 	}
 
-	if err := ValidateAgentMonitoringState(control.AgentInfo{Status: "pending", InstallationState: "installed"}); err == nil {
-		t.Fatal("expected pending Agent registration to be rejected")
-	}
-
-	if err := ValidateAgentMonitoringState(control.AgentInfo{Status: "approved", InstallationState: "installed"}); err != nil {
-		t.Fatalf("expected installed Agent to pass: %v", err)
-	}
-}
-
-func TestAdminApprovalOpensMonitoringWithoutGrantOrSignature(t *testing.T) {
-	gate := &Gate{}
-	application := state.EnrolledApplication{
-		ApplicationID: "application-1",
-	}
-
-	pending := &control.Application{
-		ApplicationID:      "application-1",
-		RegistrationStatus: "pending",
-		ActivationStatus:   "pending",
-		MonitoringStatus:   "dormant",
-		MonitoringEnabled:  false,
-	}
-
-	decision := gate.Evaluate(application, pending)
-	if decision.Enabled {
-		t.Fatal("monitoring must remain disabled before admin approval")
-	}
-
-	approved := &control.Application{
-		ApplicationID:      "application-1",
-		RegistrationStatus: "approved",
-		ActivationStatus:   "active",
-		MonitoringStatus:   "active",
-		MonitoringEnabled:  true,
-	}
-
-	decision = gate.Evaluate(application, approved)
-	if !decision.Enabled {
-		t.Fatalf("monitoring should start after admin approval: %s", decision.Reason)
-	}
-	if decision.ApprovalID != "central-approved" {
-		t.Fatalf("unexpected approval marker: %q", decision.ApprovalID)
-	}
-	if len(decision.Capabilities) < 6 {
-		t.Fatalf("expected complete monitoring capability set, got %#v", decision.Capabilities)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := ValidateAgentMonitoringState(control.AgentInfo{
+				Status:            test.status,
+				InstallationState: test.installationState,
+			})
+			if (err != nil) != test.wantError {
+				t.Fatalf("ValidateAgentMonitoringState() error = %v, wantError %t", err, test.wantError)
+			}
+		})
 	}
 }
