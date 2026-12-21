@@ -13,7 +13,7 @@ Environment=NADI_STATE_DIR=/var/lib/nadi/state
 ExecStartPre=/opt/nadi/bin/nadi-agent --enroll
 ExecStart=/opt/nadi/bin/nadi-agent
 Restart=on-failure
-RestartSec=10s
+RestartSec=15s
 TimeoutStopSec=30s
 UMask=0077
 NoNewPrivileges=true
