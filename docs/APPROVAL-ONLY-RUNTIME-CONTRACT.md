@@ -55,6 +55,8 @@ Agent Core may maintain its own bounded local spool and retry its own failed del
 - The development CLI registration command is `nadi-agent --enroll`; the standalone customer installer is not yet published.
 - Host telemetry collection is gated by the Agent Core registration status and installation state returned by Central.
 - The runtime does not publish Laravel Bridge activation handoff state.
+- The legacy privileged provisioning helper, Bridge handoff broker, application collector, and application spool are removed from the Agent Core executable source tree.
+- Agent Core telemetry delivery accepts only host/server sources. Any legacy pending application-scope delivery is purged rather than relayed.
 - Control polling may continue while telemetry is disabled so the Agent can learn when an administrator approves, suspends, or deactivates it.
 - Telemetry is sent only for approved and active host scopes.
 - Temporary delivery failures are retried without silently discarding pending data.
