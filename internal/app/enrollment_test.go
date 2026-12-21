@@ -169,6 +169,7 @@ func TestEnrollAlreadyRegisteredDoesNotSendDuplicateRequest(t *testing.T) {
 	}
 	current.CentralAgentID = "central-agent-1"
 	current.CentralServerID = "central-server-1"
+	current.ControlPollURL = "https://central.example.test/api/v1/nadi/agent/control/poll"
 	current.EnrollmentStatus = "registered"
 	if err := store.Save(current); err != nil {
 		t.Fatalf("save registered identity: %v", err)
