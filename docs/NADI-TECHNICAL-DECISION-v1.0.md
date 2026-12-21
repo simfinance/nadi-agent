@@ -17,16 +17,26 @@ NADI has three cooperating products:
 
 ## 2. Installation
 
-The supported Laravel deployment path is deliberately simple:
+NADI Agent Core and NADI Laravel Agent have separate installation paths.
+
+**NADI Agent Core** is a standalone Linux service. Its approved target customer command is:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash
+```
+
+This command is a target interface only. It must not be used until the standalone installer, release workflow, and matching AMD64/ARM64 GitHub Release assets have been published and validated. The installer must detect the supported platform, download the matching binary, verify its SHA-256 checksum, install the non-root system service, and register Agent Core with Central.
+
+**NADI Laravel Agent** is installed independently inside each Laravel application:
 
 ```bash
 composer require nadi/laravel-agent
 php artisan nadi:install
 ```
 
-Composer installs the Laravel Agent package. The Artisan installer performs the required first-install setup, including installing/configuring the host Agent Core where applicable, registering the installation with Central, and preparing the Laravel Agent to run.
+The Laravel installer installs and registers only that Laravel application producer. It must not download, install, upgrade, configure, or require Agent Core.
 
-There is no separate enrollment-token ceremony, manual signing-key setup, or multi-stage credential bootstrap. Installation and registration do **not** mean that monitoring has been approved or activated.
+Both producers are independently registered, approved, and operated. Installing one does not install or approve the other. Neither is a relay for the other.
 
 ## 3. Registration, approval, and activation
 
