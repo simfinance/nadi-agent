@@ -1,12 +1,22 @@
-# Historical Release Notes — NADI Agent v0.7.6-rc.4
+# NADI Agent Core — Release Notes and Installation Policy
 
-This file records an earlier development candidate and is not the current release contract or installation guide. Its references to signed release digests, binary checksum verification, the legacy simpiav2 installer, Activation Gate, and older telemetry limitations are historical.
+The current installation policy is documented in [Agent Core Installation Decision](docs/INSTALLATION-AND-RELEASE-CONTRACT.md).
 
-For current installation and runtime behavior, use:
+Agent Core is distributed as a standalone Linux service. The target customer installation command is:
 
-- [NADI Agent README](README.md)
-- [Approval-Only Runtime Contract](docs/APPROVAL-ONLY-RUNTIME-CONTRACT.md)
+```bash
+curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash
+```
 
-Current supported customer installation is Composer followed by `php artisan nadi:install`. The current Agent registers using its public `agent_instance_id`, waits for Central administrator approval, and sends operational telemetry only after Central reports approval and monitoring enabled.
+Do not run or advertise this command as available until the installer script and matching GitHub Release assets have been published and validated. A release must include Linux AMD64 and ARM64 binaries and a matching SHA-256 checksum file.
 
-The latest Central, Go Agent and Laravel Bridge CI workflows have passed. Real-host installation and approval acceptance is still required before claiming production readiness.
+NADI Laravel Agent remains a separate Composer package:
+
+```bash
+composer require nadi/laravel-agent
+php artisan nadi:install
+```
+
+The Laravel installer installs only the Laravel application producer; it does not install or require Agent Core. Each producer registers and sends its own telemetry directly to Central and waits for its own administrator approval.
+
+Older release-candidate notes, manual simpiav2 installation procedures, signed Activation Grant instructions, and provisioning-helper bootstrap instructions are historical and are not the current release contract.
