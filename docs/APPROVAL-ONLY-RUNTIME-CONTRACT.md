@@ -1,17 +1,26 @@
 # NADI Agent Core Runtime Contract
 
-> **Authority:** [NADI Technical Decision v1.0](NADI-TECHNICAL-DECISION-v1.0.md). This contract is limited to Agent Core behavior and must not redefine the cross-repository architecture.
+> **Authority:** [NADI Technical Decision v1.0](NADI-TECHNICAL-DECISION-v1.0.md).
+> **Installation authority:** [Agent Core Installation Decision](INSTALLATION-AND-RELEASE-CONTRACT.md).
 
 ## Installation
 
-The supported customer installation path is:
+Agent Core is installed independently from Laravel applications. Its approved target customer interface is:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash
+```
+
+This command is a target interface only. It must not be used until the installer script and matching GitHub Release artifacts are published and verified. The published installation procedure must select the supported AMD64/ARM64 artifact, verify its SHA-256 checksum, install the non-root system service, and register Agent Core with Central.
+
+The Laravel application producer is installed separately:
 
 ```bash
 composer require nadi/laravel-agent
 php artisan nadi:install
 ```
 
-The Artisan installer provisions the required host Agent Core and Laravel Agent integration where applicable. No separate enrollment-token ceremony, signing-key setup, bearer credential bootstrap, or manual activation step is part of installation.
+The Laravel package installer must not install, upgrade, configure, or require Agent Core.
 
 ## Identity and approval
 
@@ -45,7 +54,3 @@ Agent Core may maintain its own bounded local spool and retry its own failed del
 - Telemetry is sent only for approved and active host scopes.
 - Temporary delivery failures are retried without silently discarding pending data.
 - Collection capabilities unavailable on the host are reported as unavailable, not represented by fabricated values.
-
-## Migration note
-
-Some current implementation paths may still gather application data through the local Laravel Bridge and submit it from Agent Core. That behavior is not the target architecture. It must be removed from the application telemetry delivery path as Laravel Agent's direct Central sender is implemented.
