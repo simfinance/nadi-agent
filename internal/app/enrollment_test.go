@@ -155,3 +155,45 @@ func initializeTestIdentity(t *testing.T, directory string) string {
 
 	return current.AgentInstanceID
 }
+
+func TestEnrollAlreadyRegisteredDoesNotSendDuplicateRequest(t *testing.T) {
+	stateDirectory := t.TempDir()
+	store, err := state.Open(stateDirectory)
+	if err != nil {
+		t.Fatalf("open state: %v", err)
+	}
+
+	current, err := identity.Ensure(store)
+	if err != nil {
+		t.Fatalf("initialize identity: %v", err)
+	}
+	current.CentralAgentID = "central-agent-1"
+	current.CentralServerID = "central-server-1"
+	current.EnrollmentStatus = "registered"
+	if err := store.Save(current); err != nil {
+		t.Fatalf("save registered identity: %v", err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("close state: %v", err)
+	}
+
+	requestCount := 0
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requestCount++
+		writer.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	application := New(config.Config{
+		CentralURL:  server.URL,
+		HTTPTimeout: 2 * time.Second,
+		StateDir:    stateDirectory,
+	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	if err := application.Enroll(context.Background(), ""); err != nil {
+		t.Fatalf("repeat registration should be idempotent: %v", err)
+	}
+	if requestCount != 0 {
+		t.Fatalf("registered Agent Core sent %d duplicate registration requests", requestCount)
+	}
+}
