@@ -95,7 +95,7 @@ func VerifyReadOnly(directory string) (state.State, error) {
 		return state.State{}, errors.New("persisted Agent enrollment identity is incomplete")
 	}
 
-	if len(current.Applications) < 1 || len(current.Applications) > 20 {
+	if len(current.Applications) > 20 {
 		return state.State{}, errors.New("persisted Agent application identity count is invalid")
 	}
 
