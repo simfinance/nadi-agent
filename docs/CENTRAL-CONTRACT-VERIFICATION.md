@@ -51,13 +51,15 @@ Central validates that the Agent is installed and has status `approved`, plus th
 
 The current 15 mapped streams and two recognized-but-unmapped streams are documented in [the telemetry stream matrix](https://github.com/simfinance/nadi-central/blob/main/docs/api/telemetry-stream-matrix-v1.0.md) in the Central repository.
 
-## Release manifest
+## Agent Core release distribution
 
-Central exposes:
+Agent Core release distribution is independent of Central. The standalone installer is intended to retrieve the matching Linux AMD64/ARM64 binary and SHA-256 checksum from GitHub Releases over HTTPS. It verifies the checksum before installing the artifact. Central does not host Agent Core binaries and does not issue release signatures, enrollment tokens, or installer credentials.
 
-`GET /api/v1/nadi/releases/manifest`
+The release workflow and installer must be published and validated before the one-line customer command is advertised as executable.
 
-The manifest is plain JSON retrieved over HTTPS. The Laravel installer validates product/version identity, schema, HTTPS artifact URLs and bounded artifact size. There is no detached release signature, signing key, publisher checksum, or checksum file in the current release flow.
+## Laravel package distribution
+
+NADI Laravel Agent is distributed separately as the Composer package `nadi/laravel-agent`. Its Artisan installer registers the Laravel application producer directly with Central. It does not install or require Agent Core.
 
 ## Communication direction
 
