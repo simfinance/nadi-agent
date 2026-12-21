@@ -15,40 +15,40 @@ func TestServerStreamAllowedRequiresExactHostCapability(t *testing.T) {
 		expected     bool
 	}{
 		{
-			name:     "server metrics capability",
-			stream:   "server_metrics",
+			name:   "server metrics capability",
+			stream: "server_metrics",
 			decisions: map[string]activation.GateDecision{
 				"__host__": {Enabled: true, Capabilities: []string{"server_metrics"}},
 			},
 			expected: true,
 		},
 		{
-			name:     "server metrics cannot authorize system logs",
-			stream:   "nginx_error_logs",
+			name:   "server metrics cannot authorize system logs",
+			stream: "nginx_error_logs",
 			decisions: map[string]activation.GateDecision{
 				"__host__": {Enabled: true, Capabilities: []string{"server_metrics"}},
 			},
 			expected: false,
 		},
 		{
-			name:     "system logs exact capability",
-			stream:   "nginx_error_logs",
+			name:   "system logs exact capability",
+			stream: "nginx_error_logs",
 			decisions: map[string]activation.GateDecision{
 				"__host__": {Enabled: true, Capabilities: []string{"system_logs"}},
 			},
 			expected: true,
 		},
 		{
-			name:     "closed host gate does not authorize logs",
-			stream:   "nginx_error_logs",
+			name:   "closed host gate does not authorize logs",
+			stream: "nginx_error_logs",
 			decisions: map[string]activation.GateDecision{
 				"__host__": {Enabled: false, Capabilities: []string{"system_logs"}},
 			},
 			expected: false,
 		},
 		{
-			name:     "application scope cannot authorize host telemetry",
-			stream:   "server_metrics",
+			name:   "application scope cannot authorize host telemetry",
+			stream: "server_metrics",
 			decisions: map[string]activation.GateDecision{
 				"application-1": {Enabled: true, Capabilities: []string{"server_metrics"}},
 			},
