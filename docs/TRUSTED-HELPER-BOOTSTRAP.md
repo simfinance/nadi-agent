@@ -1,21 +1,22 @@
-# Historical NADI Helper Bootstrap Design — Deprecated
+# Historical NADI Trusted Helper Bootstrap Design — Superseded
 
-This document described an earlier APT repository, OpenPGP archive key, signed release manifest, detached signature, checksum, and infrastructure-preinstalled bootstrap design.
+This document described a former privileged helper/APT bootstrap design. It is retained for audit history only. The helper package, sudoers boundary, release-signature bootstrap, enrollment-token workflow, and Composer-triggered privileged provisioning described by the old design are not part of the approved installation decision.
 
-**It is not a current installation procedure and must not be followed.** The current Agent repository no longer contains the APT bootstrap executable, APT package, APT publication workflow, or Ansible bootstrap role.
+Current installation policy: [Agent Core Installation Decision](INSTALLATION-AND-RELEASE-CONTRACT.md).
 
-The supported customer installation path is documented in:
+Agent Core is intended to be installed independently through a standalone GitHub installer:
 
-- [NADI Agent README](../README.md)
-- [Approval-Only Runtime Contract](APPROVAL-ONLY-RUNTIME-CONTRACT.md)
+```bash
+curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash
+```
 
-Use only:
+This command is a target interface only and must not be used until `install.sh`, the release workflow, and AMD64/ARM64 assets are published and validated. The installer will verify the matching SHA-256 checksum before installation.
+
+NADI Laravel Agent remains independent:
 
 ```bash
 composer require nadi/laravel-agent
 php artisan nadi:install
 ```
 
-The current installer downloads the release manifest and Agent artifact over HTTPS without release signatures or publisher checksums. It does not request an enrollment token, bearer credential, source-IP allowlist, or Activation Grant. The Agent registers using its public `agent_instance_id`, waits for Central administrator approval, and begins operational telemetry only after Central reports approval and monitoring enabled.
-
-This file is retained as a historical design marker only. All commands, paths, keys, package instructions, signing requirements, and release gates from the former design are obsolete.
+The Laravel package must not install, upgrade, or require Agent Core. Neither producer requires enrollment tokens, bearer credentials, signed Activation Grants, or custom payload signing.
