@@ -1,8 +1,11 @@
 # NADI Agent Core
 
-> **Authoritative architecture:** [NADI Technical Decision v1.0](docs/NADI-TECHNICAL-DECISION-v1.0.md). This README and the host-side contracts must remain consistent with it.
+> **Architecture authority:** [NADI Technical Decision v1.0](docs/NADI-TECHNICAL-DECISION-v1.0.md).
+> **Installation authority:** [Agent Core Installation Decision](docs/INSTALLATION-AND-RELEASE-CONTRACT.md).
 
-NADI Agent Core is the host-level collector for Linux servers. It collects and sends its own matrices directly to NADI Central.
+NADI Agent Core is the standalone host-level telemetry producer for supported Linux servers. It collects server/OS, process/service, Nginx, and server-side log matrices and sends them directly to NADI Central.
+
+Agent Core is independent from NADI Laravel Agent. It is not installed by Composer or Artisan and is not a relay for Laravel application telemetry.
 
 ## Responsibilities
 
@@ -11,19 +14,28 @@ NADI Agent Core is the host-level collector for Linux servers. It collects and s
 - Nginx service metrics.
 - Server-side logs, including Nginx logs.
 - Bounded local buffering and retry for its own telemetry.
-
-Agent Core does not own Laravel application metrics and is not a relay for NADI Laravel Agent.
+- Central registration and control polling for its own approval scope.
 
 ## Installation
 
-The supported customer installation path is:
+The approved target customer command is:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash
+```
+
+**Important:** this is the approved target interface, not yet a supported executable installation command. Do not run it until `install.sh`, the release workflow, and GitHub Release assets have been implemented and published. The maintainers will publish the exact release-specific installation instructions when those prerequisites are ready.
+
+The installer is intended to detect the supported Linux architecture, download the matching AMD64 or ARM64 binary, verify its SHA-256 checksum, configure a non-root system service, and register Agent Core with Central. A new registration remains pending until a Central administrator approves it.
+
+### Laravel Agent is installed separately
 
 ```bash
 composer require nadi/laravel-agent
 php artisan nadi:install
 ```
 
-The Artisan installer provisions the required Agent Core service and integration. Installation registers the producer but does not activate monitoring.
+This installs only the Laravel application telemetry producer. It does not install or require Agent Core. Both producers send their own telemetry directly to Central.
 
 ## Approval and delivery
 
@@ -35,4 +47,4 @@ The Artisan installer provisions the required Agent Core service and integration
 
 No enrollment token, per-agent bearer credential, Ed25519 signing, signed Activation Grant, or complex key lifecycle is required.
 
-See [Approval-Only Runtime Contract](docs/APPROVAL-ONLY-RUNTIME-CONTRACT.md) and [NADI Technical Decision v1.0](docs/NADI-TECHNICAL-DECISION-v1.0.md).
+See [Agent Core Installation Decision](docs/INSTALLATION-AND-RELEASE-CONTRACT.md), [Approval-Only Runtime Contract](docs/APPROVAL-ONLY-RUNTIME-CONTRACT.md), and [NADI Technical Decision v1.0](docs/NADI-TECHNICAL-DECISION-v1.0.md).
