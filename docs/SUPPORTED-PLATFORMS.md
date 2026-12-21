@@ -1,8 +1,6 @@
-# NADI Agent — Supported installation targets
+# NADI Agent Core — Supported installation targets
 
-## Scope defined by the approved NADI Master Rule
-
-NADI Agent is designed to be installed once per server and to serve multiple Laravel applications on that server. The supported server baseline is:
+## Supported Agent Core hosts
 
 | Dimension | Supported baseline |
 |---|---|
@@ -10,54 +8,59 @@ NADI Agent is designed to be installed once per server and to serve multiple Lar
 | Init/service manager | systemd |
 | CPU architecture | Linux AMD64 (amd64, x86_64) |
 | CPU architecture | Linux ARM64 (arm64, aarch64) |
-| Runtime identity | Dedicated non-root user nadi-agent |
-| Agent count | One Agent per server |
-| Application count | Multiple Laravel applications per Agent, subject to enrollment limit and per-app isolation |
+| Runtime identity | Dedicated non-root user `nadi-agent` |
+| Agent count | One Agent Core per server |
 
-The Agent provisioning helper checks host OS, architecture, Ubuntu distribution ID, and systemd availability before making provisioning changes. Unsupported platforms fail before the provisioning lock or filesystem mutations are attempted.
+The standalone installer must check the operating system, architecture, and systemd availability before making changes. Unsupported platforms must fail with a clear diagnosis before installing files or creating accounts.
 
-This is provider-neutral: the server may be hosted by any infrastructure provider or belong to any customer environment, provided it meets the supported Ubuntu/systemd/architecture baseline and infrastructure prerequisites. It is not a claim of support for every operating system or Linux distribution.
+## Agent Core installation
 
-## Application compatibility
+Agent Core is a standalone host service. It is not a Composer package and does not require PHP, Laravel, or Artisan.
 
-The approved pilot compatibility baseline is Laravel 10 with PHP 8.2. Other Laravel/PHP combinations must pass compatibility tests before they are declared supported.
+Approved target command:
 
-The intended application installation experience is:
+```bash
+curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash
+```
+
+This command is not yet a supported executable path until `install.sh` and its matching GitHub Release assets are published and validated. Do not instruct customers to run it before that release gate is complete.
+
+The release must provide Linux AMD64 and ARM64 binaries and a SHA-256 checksum file. The installer must verify the selected artifact checksum before installing it. No detached release signature, enrollment token, bearer credential, or signing-key setup is required by the approved architecture.
+
+## Laravel application compatibility and installation
+
+The Laravel Agent is maintained separately in [simfinance/nadi-laravel-agent](https://github.com/simfinance/nadi-laravel-agent). Its installation remains:
 
 ```bash
 composer require nadi/laravel-agent
 php artisan nadi:install
 ```
 
-The Composer package must auto-register its service provider, routes, controllers, middleware, commands, and listeners. Developers must not be required to create monitoring routes/controllers manually or install Go, Python, Node.js, exporters, or other monitoring software.
+This installs and registers only the current Laravel application producer. It must not download, install, upgrade, or require Agent Core. Laravel Agent sends its own application telemetry directly to Central, independently of Agent Core.
 
-**Repository boundary:** the Composer package is maintained separately in [simfinance/nadi-laravel-agent](https://github.com/simfinance/nadi-laravel-agent); this Go repository contains the Agent and provisioning implementation, not the PHP package. The PHP package declares the Composer name `nadi/laravel-agent` and is distributed through the private NADI Composer repository. Its `nadi:install` command verifies and stages the signed release artifact, then invokes only the fixed root-owned helper through non-interactive sudo. The helper must already be installed through the trusted OS bootstrap package; Composer never installs or replaces it.
+The approved pilot compatibility baseline for Laravel Agent is Laravel 10 with PHP 8.2. Other Laravel/PHP combinations must pass compatibility tests before they are declared supported.
 
-Private Composer repository discovery and authentication must be provisioned by the deployment administrator before `composer require`. Do not place Composer tokens in the application repository, `.env`, shell history, or application files. The exact Private Packagist organization slug and credentials must come from the authorized account; never guess them.
+## Registration and approval
 
-Before the deployment user runs Artisan, the server administrator must install the signed architecture-specific `nadi-provision-helper` Debian package through the trusted OS package channel and configure the exact helper-only sudoers authorization. Artisan and Composer must never run as root. The helper package build, content validation, and signature-verification source are present, but production signing/publication and disposable Ubuntu integration remain incomplete.
+- Agent Core installation registers the host producer with Central using its stable public `agent_instance_id`.
+- Registration begins pending.
+- Central administrator approval is required before host telemetry is sent.
+- Laravel application registration and approval remain independent from Agent Core approval.
+- Installing either producer does not approve or activate the other producer.
 
-The package's declared Illuminate constraints are broader than the approved pilot baseline. They must not be treated as a compatibility guarantee until the corresponding Laravel/PHP combinations pass the package test matrix.
+## Installer behavior and boundaries
 
-## Server prerequisites
+The Agent Core installer must:
 
-- Ubuntu Linux with systemd and a supported CPU architecture.
-- Permission to perform narrowly scoped provisioning operations through the approved installer/helper.
-- Outbound HTTPS connectivity to the configured NADI Central URL; TLS 1.2 minimum and TLS 1.3 preferred.
-- A valid NADI enrollment token and the Central Activation Grant public key distributed through the approved trust process.
-- Sufficient disk and memory capacity for the selected Agent release and configured spool limits.
-- Infrastructure-managed network routing, DNS, firewall, and Central source-IP allowlisting where required.
+- Download the matching release binary and SHA-256 checksum over HTTPS.
+- Verify checksum and platform compatibility before installation.
+- Create/validate the dedicated non-root `nadi-agent` account.
+- Install the binary, configuration, state/spool directories, and fixed systemd unit.
+- Register Agent Core with Central and report pending approval clearly.
+- Be safe to rerun and preserve existing identity and pending telemetry.
+- Provide documented update and uninstall procedures; uninstall preserves state/spool by default.
 
-The installer must stop with a diagnosis if a prerequisite is missing. It must not modify Nginx, firewall, PHP-FPM, Supervisor, application configuration, or business services without an explicitly authorized operation.
-
-## Multi-application behavior
-
-- One Agent is installed on a server, not one Agent per Laravel application.
-- Adding another Laravel application registers it with the existing Agent.
-- Server metrics are collected once per server.
-- Application metrics, credentials, endpoint, activation grant, and spool are scoped per application.
-- Suspending or revoking one application must not stop another application's valid monitoring.
-- No application probe, collector, or telemetry is allowed before that application's valid Activation Grant.
+The installer must not modify Nginx, firewall, PHP-FPM, Supervisor, Laravel application configuration, or unrelated business services. It must not install Laravel Agent.
 
 ## Explicitly unsupported until separately approved and tested
 
@@ -65,9 +68,8 @@ The installer must stop with a diagnosis if a prerequisite is missing. It must n
 - Non-Ubuntu Linux distributions.
 - Linux architectures other than AMD64 and ARM64.
 - Hosts without systemd.
-- Laravel/PHP combinations outside the tested compatibility matrix.
 - Automatic changes to Nginx, firewall, PHP-FPM, Supervisor, or application business configuration.
 
 ## Release readiness
 
-The platform preflight is not proof of a production release. A deployable release still requires signed/checksummed AMD64 and ARM64 artifacts, a published release manifest, a fully connected Composer Bridge installer and privileged provisioning adapter, installation/update/repair/uninstall tests, multi-application isolation tests, and live Agent-to-Central E2E validation. Do not install unsigned or unverified binaries.
+A production installation release requires published AMD64/ARM64 binaries, matching SHA-256 checksums, a working installer, repeat-install/update/uninstall tests, disposable Ubuntu integration tests, pending-to-approved activation tests, retry tests, and live Agent-to-Central telemetry validation. The one-line command must not be presented as executable until these gates pass.
