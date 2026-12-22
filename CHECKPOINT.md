@@ -140,3 +140,52 @@ Run pada commit `d93059d4e372e2f3105e9b24a6d3207868f3395f` berakhir **success**.
 ## Koreksi append-only — timestamp commit checkpoint
 
 Timestamp commit GitHub yang menyimpan entry di atas adalah **2026-12-22 06:04:08 WIB (UTC+07:00)**. Timestamp ini menjadi waktu penyimpanan checkpoint yang otoritatif.
+
+
+---
+
+## Entry 2026-12-23 — Cross-repository Agent Core approval lifecycle coverage
+
+**Status:** Test coverage added in Central; CI validation is still running. No release tag or installer publication was performed.
+
+**Waktu pencatatan:** 2026-12-23 05:36:00 WIB (UTC+07:00)
+
+**Repository utama:** `simfinance/nadi-agent`  
+**Commit Agent Core yang menjadi baseline:** `f491d447e3c38721cd3588563f1f137d3aa1c486`
+
+### Pekerjaan yang diselesaikan
+
+1. Memeriksa ulang commit terbaru pada Agent Core, Central, dan Laravel Agent agar pekerjaan yang sudah selesai tidak diulang.
+2. Memverifikasi CI terakhir Agent Core pada commit `f491d447e3c38721cd3588563f1f137d3aa1c486`: **success**.
+3. Memverifikasi CI terakhir Central sebelum perubahan: **success**.
+4. Memverifikasi CI terakhir Laravel Agent: **success**.
+5. Menambahkan feature test baru di Central untuk jalur Agent Core-only:
+   - Enrollment Agent Core tanpa aplikasi Laravel.
+   - Control Poll saat status masih pending.
+   - Penolakan host telemetry sebelum approval.
+   - Approval oleh administrator Central.
+   - Control Poll setelah approval.
+   - Penerimaan host telemetry langsung oleh Central.
+   - Penolakan telemetry setelah Agent Core disuspend.
+6. Test baru disimpan di `tests/Feature/AgentCoreApprovalTelemetryLifecycleTest.php` pada repository Central.
+7. Commit test Central: `4cabb1eb63e92368e2a72a102306ddbf29dec009`.
+8. Koreksi namespace PHP pada test: `a9a3510f2c5eae3e7568b95032267657d279d9c3`.
+
+### Status CI saat checkpoint ini dibuat
+
+- Agent Core main CI: success pada run [#50921042795](https://github.com/simfinance/nadi-agent/actions/runs/50921042795).
+- Central CI untuk commit koreksi test `a9a3510f2c5eae3e7568b95032267657d279d9c3`: masih berjalan pada run [#51188344388](https://github.com/simfinance/nadi-central/actions/runs/51188344388).
+- Laravel Agent CI: success pada run [#50805731121](https://github.com/simfinance/nadi-laravel-agent/actions/runs/50805731121).
+
+### Pekerjaan yang masih terbuka
+
+1. Menunggu dan menindaklanjuti hasil Central CI untuk test lifecycle Agent Core-only.
+2. Menyelesaikan pemeriksaan kontrak runtime Agent Core terhadap enrollment, Control Poll, dan telemetry endpoint Central.
+3. Menuntaskan validasi installer otomatis yang dapat dilakukan tanpa host target, termasuk failure handling saat release asset atau Central tidak tersedia.
+4. Menjalankan release workflow hanya setelah release gate siap; belum membuat tag baru atau menerbitkan release kompatibel.
+5. Validasi install/update/uninstall dan preserve-state pada disposable Ubuntu AMD64/ARM64 tetap menjadi release gate terakhir sebelum instalasi pengguna.
+6. Validasi end-to-end pada Central aktual setelah approval admin tetap diperlukan sebelum menyatakan instalasi siap produksi.
+
+### Batasan keputusan
+
+Tidak ada tag release, GitHub Release, atau perintah instalasi produksi yang dipromosikan pada sesi ini. Release lama tetap tidak kompatibel dengan installer baru. Pengujian instalasi oleh pengguna tetap ditahan sampai seluruh pemeriksaan pra-instalasi selesai.
