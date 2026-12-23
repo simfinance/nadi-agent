@@ -139,9 +139,9 @@ download_release()
     asset="nadi-agent-linux-${ARCH}"
     downloaded_binary="${temporary_directory}/${asset}"
 
-    curl         --fail         --silent         --show-error         --location         --retry 3         --retry-delay 2         "${RELEASE_BASE_URL}/${asset}"         --output "$downloaded_binary"
+    curl         --fail         --silent         --show-error         --location         --retry 3         --retry-delay 2         --connect-timeout 10         --max-time 120         "${RELEASE_BASE_URL}/${asset}"         --output "$downloaded_binary"
 
-    curl         --fail         --silent         --show-error         --location         --retry 3         --retry-delay 2         "${RELEASE_BASE_URL}/SHA256SUMS"         --output "${temporary_directory}/SHA256SUMS"
+    curl         --fail         --silent         --show-error         --location         --retry 3         --retry-delay 2         --connect-timeout 10         --max-time 120         "${RELEASE_BASE_URL}/SHA256SUMS"         --output "${temporary_directory}/SHA256SUMS"
 
     checksum_line="$(awk -v asset="$asset" '$2 == asset || $2 == "*" asset { print; exit }' "${temporary_directory}/SHA256SUMS")"
 
@@ -157,6 +157,7 @@ download_release()
         fail "The downloaded Agent Core binary did not pass its version check."
     fi
 
+    install -d -o root -g root -m 0755 "$INSTALL_ROOT" "$INSTALL_ROOT/bin"
     install -o root -g root -m 0755 "$downloaded_binary" "${BINARY_PATH}.new"
     mv -f "${BINARY_PATH}.new" "$BINARY_PATH"
 
@@ -222,9 +223,9 @@ install_or_update()
         command -v "$dependency" >/dev/null 2>&1 || fail "Required command is missing: $dependency"
     done
 
+    download_release
     ensure_runtime_account
     prepare_directories
-    download_release
     install_service
 
     log "Agent Core installation/update completed for Linux ${ARCH}."
