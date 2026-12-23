@@ -189,3 +189,49 @@ Timestamp commit GitHub yang menyimpan entry di atas adalah **2026-12-22 06:04:0
 ### Batasan keputusan
 
 Tidak ada tag release, GitHub Release, atau perintah instalasi produksi yang dipromosikan pada sesi ini. Release lama tetap tidak kompatibel dengan installer baru. Pengujian instalasi oleh pengguna tetap ditahan sampai seluruh pemeriksaan pra-instalasi selesai.
+
+
+---
+
+## Entry 2026-12-23 — Installer release preflight dan hasil lifecycle CI Central
+
+**Status:** Installer preflight diperbaiki; CI Agent Core untuk commit terbaru sedang berjalan saat checkpoint ini ditulis. Central lifecycle CI sudah lulus.
+
+**Waktu pencatatan:** 2026-12-23 09:28 WIB (UTC+07:00)
+
+**Repository:** `simfinance/nadi-agent`  
+**Branch:** `main`
+
+### Pekerjaan yang diselesaikan
+
+1. Memeriksa ulang hasil CI lintas repository:
+   - Agent Core checkpoint sebelumnya lulus.
+   - Laravel Agent CI pada commit `92d9143508c1210544226c4326d8016998b79213` lulus.
+   - Central CI pada commit `a9a3510f2c5eae3e7568b95032267657d279d9c3` lulus.
+2. Memastikan kontrak Control Poll Agent Core cocok dengan Central: endpoint, envelope JSON, status agent, serta Control Poll tanpa aplikasi Laravel.
+3. Memastikan payload telemetry Agent Core cocok dengan validasi Central: batch UUID, record UUID, stream host, sequence, timestamp, data, dan `application_id=null`.
+4. Memperbaiki urutan installer agar release binary diunduh dan checksum diverifikasi sebelum membuat akun sistem atau direktori state/configuration. Jika release asset tidak tersedia atau checksum tidak valid, installer berhenti sebelum membuat akun dan state Agent.
+5. Menambahkan batas waktu koneksi 10 detik dan batas waktu transfer 120 detik untuk kedua download asset release agar kegagalan jaringan tidak menggantung tanpa batas.
+6. Menjaga alur instalasi yang disetujui: release binary diverifikasi, kemudian akun non-root dan direktori runtime disiapkan, lalu systemd service dipasang.
+
+### Commit
+
+- Installer preflight dan timeout: `d714927e3b8f6bbd87868334b2224787285c2d7f`.
+
+### Verifikasi
+
+- Central lifecycle feature test lulus pada [Central CI run #51188344388](https://github.com/simfinance/nadi-central/actions/runs/51188344388).
+- Agent Core CI untuk commit `d714927e3b8f6bbd87868334b2224787285c2d7f` berjalan pada [Agent Core CI run #51228645959](https://github.com/simfinance/nadi-agent/actions/runs/51228645959) saat checkpoint ini dibuat.
+
+### Pekerjaan yang masih terbuka
+
+1. Menunggu hasil CI Agent Core untuk perubahan installer.
+2. Menambahkan/menyelesaikan automated validation yang dapat dilakukan tanpa host target untuk installer dan artefak release.
+3. Memastikan release workflow menghasilkan binary AMD64/ARM64 dan checksum yang dapat diverifikasi.
+4. Menjalankan install/update/uninstall dan preserve-state pada disposable Ubuntu AMD64/ARM64.
+5. Memvalidasi Central aktual: enrollment pending, approval admin, telemetry host diterima, dan telemetry berhenti setelah suspend.
+6. Tidak menerbitkan tag atau release kompatibel sebelum release gates di atas terpenuhi.
+
+### Batasan keputusan
+
+Tidak ada release tag atau publikasi binary pada sesi ini. Pengujian instalasi pengguna tetap ditahan sampai validasi pra-instalasi dan release candidate selesai.
