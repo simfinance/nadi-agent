@@ -416,3 +416,13 @@ Run Go validation #901 berhasil menjalankan syntax check tetapi smoke test berhe
 ### Batasan
 
 Smoke test pada GitHub runner bukan pengganti pengujian systemd host nyata. Tidak ada perubahan pada arsitektur approval, autentikasi, atau protokol telemetry. Tidak ada release yang diterbitkan.
+
+
+---
+
+## Koreksi append-only — fixture binary pada skenario uninstall
+
+Review manual setelah penambahan skenario uninstall menemukan bahwa fixture perlu membuat ulang direktori binary sementara setelah skenario checksum failure menghapus direktori instalasi. Test sekarang membuat parent directory sebelum menulis binary dummy. Ini hanya koreksi test fixture, tidak mengubah installer.
+
+- Commit koreksi: `d1f4c356b7b13186d5aa4bda4e4dfcc9bc14beb6`.
+- CI untuk rangkaian test lifecycle terbaru tetap harus lulus sebelum coverage ini dinyatakan tervalidasi.
