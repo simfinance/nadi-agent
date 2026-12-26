@@ -28,6 +28,26 @@ ARCH="amd64"
 CHECKSUM_MODE="valid"
 BINARY_MODE="valid"
 
+# The GitHub-hosted runner is not root; ignore ownership flags in this isolated temp directory.
+install()
+{
+    local -a arguments=()
+
+    while [[ "$#" -gt 0 ]]; do
+        case "$1" in
+            -o|-g)
+                shift 2
+                ;;
+            *)
+                arguments+=("$1")
+                shift
+                ;;
+        esac
+    done
+
+    command install "${arguments[@]}"
+}
+
 curl()
 {
     local output_path=""
