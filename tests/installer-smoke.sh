@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+REPOSITORY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+INSTALLER_PATH="${REPOSITORY_ROOT}/install.sh"
+TEST_ROOT="$(mktemp -d)"
+
+cleanup()
+{
+    rm -rf "${TEST_ROOT}"
+}
+
+trap cleanup EXIT
+
+if [[ ! -f "${INSTALLER_PATH}" ]]; then
+    printf 'Installer not found: %s\n' "${INSTALLER_PATH}" >&2
+    exit 1
+fi
+
+# Load installer functions without executing its main entry point.
+source <(sed '$d' "${INSTALLER_PATH}")
+
+INSTALL_ROOT="${TEST_ROOT}/opt/nadi"
+BINARY_PATH="${INSTALL_ROOT}/bin/nadi-agent"
+RELEASE_BASE_URL="https://example.invalid/releases/latest/download"
+ARCH="amd64"
+CHECKSUM_MODE="valid"
+BINARY_MODE="valid"
+
+curl()
+{
+    local output_path=""
+    local url=""
+    local argument
+
+    while [[ "$#" -gt 0 ]]; do
+        argument="$1"
+
+        case "${argument}" in
+            --output)
+                output_path="$2"
+                shift 2
+                ;;
+            https://*)
+                url="${argument}"
+                shift
+                ;;
+            *)
+                shift
+                ;;
+        esac
+    done
+
+    if [[ -z "${output_path}" || -z "${url}" ]]; then
+        printf 'Mock curl received an unexpected argument list.\n' >&2
+        return 2
+    fi
+
+    if [[ "${url}" == */nadi-agent-linux-amd64 ]]; then
+        if [[ "${BINARY_MODE}" == "valid" ]]; then
+            cat > "${output_path}" <<'BINARY'
+#!/usr/bin/env bash
+
+if [[ "${1:-}" == "--version" ]]; then
+    printf 'NADI Agent installer-test\n'
+    exit 0
+fi
+
+exit 0
+BINARY
+        else
+            cat > "${output_path}" <<'BINARY'
+#!/usr/bin/env bash
+
+exit 1
+BINARY
+        fi
+
+        chmod 0755 "${output_path}"
+        return 0
+    fi
+
+    if [[ "${url}" == */SHA256SUMS ]]; then
+        local binary_path
+        binary_path="$(dirname "${output_path}")/nadi-agent-linux-amd64"
+
+        case "${CHECKSUM_MODE}" in
+            valid)
+                sha256sum "${binary_path}" > "${output_path}"
+                ;;
+            invalid)
+                printf '%064d  nadi-agent-linux-amd64\n' 0 > "${output_path}"
+                ;;
+            missing)
+                printf '%064d  another-binary\n' 0 > "${output_path}"
+                ;;
+            *)
+                printf 'Unknown checksum test mode: %s\n' "${CHECKSUM_MODE}" >&2
+                return 2
+                ;;
+        esac
+
+        return 0
+    fi
+
+    printf 'Unexpected mock URL: %s\n' "${url}" >&2
+    return 2
+}
+
+assert()
+{
+    if ! "$@"; then
+        printf 'Assertion failed: %s\n' "$*" >&2
+        exit 1
+    fi
+}
+
+assert_fails_without_installing()
+{
+    local expected_message="$1"
+
+    if output="$(download_release 2>&1)"; then
+        printf 'Expected download_release to fail.\n' >&2
+        exit 1
+    fi
+
+    if [[ "${output}" != *"${expected_message}"* ]]; then
+        printf 'Expected error "%s", received:\n%s\n' "${expected_message}" "${output}" >&2
+        exit 1
+    fi
+
+    assert test ! -e "${INSTALL_ROOT}"
+}
+
+# A valid binary and matching checksum are installed into the configured root.
+download_release
+
+assert test -x "${BINARY_PATH}"
+assert test "$("${BINARY_PATH}" --version)" = "NADI Agent installer-test"
+
+# A checksum mismatch must stop before creating the installation directory.
+rm -rf "${INSTALL_ROOT}"
+CHECKSUM_MODE="invalid"
+assert_fails_without_installing "SHA-256 verification failed"
+
+# A checksum file without the selected architecture must also stop cleanly.
+CHECKSUM_MODE="missing"
+assert_fails_without_installing "does not contain nadi-agent-linux-amd64"
+
+# A binary that cannot execute its version check must not be installed.
+CHECKSUM_MODE="valid"
+BINARY_MODE="invalid"
+assert_fails_without_installing "did not pass its version check"
+
+# Verify installation order without changing the host running the test.
+EVENTS="${TEST_ROOT}/events"
+
+require_root()
+{
+    printf 'root\n' >> "${EVENTS}"
+}
+
+detect_platform()
+{
+    ARCH="amd64"
+    printf 'platform\n' >> "${EVENTS}"
+}
+
+download_release()
+{
+    printf 'download\n' >> "${EVENTS}"
+}
+
+ensure_runtime_account()
+{
+    printf 'account\n' >> "${EVENTS}"
+}
+
+prepare_directories()
+{
+    printf 'directories\n' >> "${EVENTS}"
+}
+
+install_service()
+{
+    printf 'service\n' >> "${EVENTS}"
+}
+
+install_or_update
+
+EXPECTED_EVENTS="${TEST_ROOT}/expected"
+printf 'root\nplatform\ndownload\naccount\ndirectories\nservice\n' > "${EXPECTED_EVENTS}"
+
+assert diff -u "${EXPECTED_EVENTS}" "${EVENTS}"
+
+printf 'Installer smoke tests passed.\n'
