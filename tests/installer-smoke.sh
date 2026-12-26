@@ -214,4 +214,48 @@ printf 'root\nplatform\ndownload\naccount\ndirectories\nservice\n' > "${EXPECTED
 
 assert diff -u "${EXPECTED_EVENTS}" "${EVENTS}"
 
+# Exercise the real systemd unit writer with a temporary service path.
+SERVICE_FILE="${TEST_ROOT}/systemd/nadi-agent.service"
+SERVICE_NAME="nadi-agent"
+SYSTEMCTL_EVENTS="${TEST_ROOT}/systemctl-events"
+mkdir -p "$(dirname "${SERVICE_FILE}")"
+
+systemctl()
+{
+    printf '%s\n' "$*" >> "${SYSTEMCTL_EVENTS}"
+}
+
+install_service
+
+assert grep -Fqx 'User=nadi-agent' "${SERVICE_FILE}"
+assert grep -Fqx 'Group=nadi-agent' "${SERVICE_FILE}"
+assert grep -Fqx 'ExecStartPre=/opt/nadi/bin/nadi-agent --enroll' "${SERVICE_FILE}"
+assert grep -Fqx 'ExecStart=/opt/nadi/bin/nadi-agent' "${SERVICE_FILE}"
+assert grep -Fqx 'RestartSec=15s' "${SERVICE_FILE}"
+assert grep -Fqx 'ReadWritePaths=/var/lib/nadi/state /var/lib/nadi/spool /var/log/nadi' "${SERVICE_FILE}"
+assert grep -Fqx 'daemon-reload' "${SYSTEMCTL_EVENTS}"
+assert grep -Fqx 'enable nadi-agent' "${SYSTEMCTL_EVENTS}"
+assert grep -Fqx 'restart nadi-agent' "${SYSTEMCTL_EVENTS}"
+
+# Uninstall must remove executable/service files but retain configuration and state.
+CONFIG_DIR="${TEST_ROOT}/etc/nadi"
+CONFIG_FILE="${CONFIG_DIR}/agent.env"
+STATE_ROOT="${TEST_ROOT}/var/lib/nadi"
+mkdir -p "${CONFIG_DIR}" "${STATE_ROOT}/state" "${STATE_ROOT}/spool"
+printf 'NADI_CENTRAL_URL=https://central.example.test\n' > "${CONFIG_FILE}"
+printf 'identity-preserved\n' > "${STATE_ROOT}/state/identity.json"
+printf 'queued-telemetry\n' > "${STATE_ROOT}/spool/batch.json"
+printf 'binary\n' > "${BINARY_PATH}"
+chmod 0755 "${BINARY_PATH}"
+
+uninstall
+
+assert test ! -e "${SERVICE_FILE}"
+assert test ! -e "${BINARY_PATH}"
+assert test -f "${CONFIG_FILE}"
+assert test -f "${STATE_ROOT}/state/identity.json"
+assert test -f "${STATE_ROOT}/spool/batch.json"
+assert grep -Fqx 'identity-preserved' "${STATE_ROOT}/state/identity.json"
+assert grep -Fqx 'queued-telemetry' "${STATE_ROOT}/spool/batch.json"
+
 printf 'Installer smoke tests passed.\n'
