@@ -372,3 +372,47 @@ Run Go validation #901 berhasil menjalankan syntax check tetapi smoke test berhe
 
 - Commit koreksi: `e9c83a89396cfd167b59204a102956f26e6c705c`.
 - Menunggu CI berikutnya; jangan menganggap smoke test lulus sebelum job tersebut success.
+
+
+---
+
+## Entry 2026-12-27 — Installer lifecycle smoke-test expansion
+
+**Status:** Test coverage expanded and committed. CI for the new test changes is pending; this entry does not claim those new assertions have passed yet.
+
+**Repository:** `simfinance/nadi-agent`  
+**Branch:** `main`
+
+### Verifikasi baseline sebelum perubahan
+
+- Go validation run [#51920612127](https://github.com/simfinance/nadi-agent/actions/runs/51920612127): **success**.
+  - Installer shell syntax and existing installer smoke tests.
+  - gofmt, unit tests, race tests, go vet.
+  - Linux AMD64 and ARM64 builds.
+- Release validation run [#51920612183](https://github.com/simfinance/nadi-agent/actions/runs/51920612183): build **success**, publish **skipped** because this was not a release-tag event.
+- Commit terbaru di Central dan Laravel Agent diperiksa sebelum perubahan; tidak ada perubahan pada kedua repository dalam pekerjaan ini.
+
+### Pekerjaan yang diselesaikan
+
+1. Memperluas `tests/installer-smoke.sh` agar menjalankan implementasi asli `install_service` dengan lokasi unit sementara.
+2. Memastikan unit systemd yang dihasilkan menetapkan user/group non-root `nadi-agent`, menjalankan `--enroll` sebagai `ExecStartPre`, menjalankan binary utama, memiliki restart delay, dan membatasi writable paths sesuai direktori runtime.
+3. Memastikan urutan operasi systemd yang diuji mencakup daemon reload, enable, dan restart.
+4. Menambahkan skenario uninstall yang memastikan binary dan unit service dihapus, sedangkan konfigurasi, identity, dan queued telemetry spool tetap dipertahankan.
+5. Menjaga test tetap dapat dijalankan pada GitHub-hosted runner non-root dengan mem-mock operasi ownership host-level; operasi pembuatan file, mode, unit service, dan penghapusan tetap diuji.
+
+### Commit
+
+- Perluasan lifecycle smoke test: `f36f21049c5990c7e97fecc3a3e376d6ed010d3b`.
+- Isolasi ownership test service agar tidak membutuhkan root: `53703489173f8d20d6ca83718c5eb7758f5bda0a`.
+
+### Pekerjaan yang masih terbuka
+
+1. Menunggu CI pada commit test terbaru dan memperbaiki kegagalan yang benar-benar ditemukan.
+2. Menambahkan coverage repeat-install/update dan preserve-config/state ketika direktori telah ada.
+3. Menjalankan fresh install, update, uninstall, dan service lifecycle pada disposable Ubuntu/systemd AMD64 serta ARM64.
+4. Menjalankan validasi enrollment, approval, telemetry, dan suspend terhadap Central aktual.
+5. Tidak membuat release tag atau memublikasikan GitHub Release sebelum seluruh release gates selesai dan disetujui.
+
+### Batasan
+
+Smoke test pada GitHub runner bukan pengganti pengujian systemd host nyata. Tidak ada perubahan pada arsitektur approval, autentikasi, atau protokol telemetry. Tidak ada release yang diterbitkan.
