@@ -251,6 +251,7 @@ mkdir -p "${CONFIG_DIR}" "${STATE_ROOT}/state" "${STATE_ROOT}/spool"
 printf 'NADI_CENTRAL_URL=https://central.example.test\n' > "${CONFIG_FILE}"
 printf 'identity-preserved\n' > "${STATE_ROOT}/state/identity.json"
 printf 'queued-telemetry\n' > "${STATE_ROOT}/spool/batch.json"
+mkdir -p "$(dirname "${BINARY_PATH}")"
 printf 'binary\n' > "${BINARY_PATH}"
 chmod 0755 "${BINARY_PATH}"
 
