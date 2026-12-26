@@ -2,11 +2,20 @@ name: Agent Core Release
 
 on:
     push:
+        branches:
+            - main
         tags:
             - "v*"
+    workflow_dispatch:
+        inputs:
+            version:
+                description: "Version label for a non-publishing validation build"
+                required: false
+                default: "0.0.0-ci"
+                type: string
 
 permissions:
-    contents: write
+    contents: read
 
 concurrency:
     group: agent-core-release-${{ github.ref }}
@@ -18,35 +27,38 @@ jobs:
         permissions:
             contents: write
         steps:
-            - name: Checkout tagged source
+            - name: Checkout source
               uses: actions/checkout@v4
               with:
-                  ref: ${{ github.ref }}
+                  ref: ${{ github.sha }}
 
             - name: Set up Go
               uses: actions/setup-go@v5
               with:
                   go-version: "1.23.x"
 
-            - name: Validate release tag
+            - name: Validate build version
               id: release
               shell: bash
+              env:
+                  INPUT_VERSION: ${{ inputs.version }}
               run: |
                   set -euo pipefail
 
-                  VERSION="${GITHUB_REF_NAME#v}"
+                  if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+                      VERSION="${GITHUB_REF_NAME#v}"
+                  elif [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+                      VERSION="${INPUT_VERSION}"
+                  else
+                      VERSION="0.0.0-ci.${GITHUB_RUN_NUMBER}"
+                  fi
 
-                  if [[ -z "$VERSION" || "$VERSION" == "$GITHUB_REF_NAME" ]]; then
-                      echo "Release tag must use the v<version> format." >&2
+                  if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+                      echo "Unsupported build version: ${VERSION}" >&2
                       exit 1
                   fi
 
-                  if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-                      echo "Release tag contains an unsupported version: $VERSION" >&2
-                      exit 1
-                  fi
-
-                  echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+                  echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
 
             - name: Validate installer shell syntax
               run: bash -n install.sh
@@ -72,28 +84,41 @@ jobs:
 
                   GOOS=linux GOARCH=amd64 go build \
                       -trimpath \
-                      -ldflags "-s -w -X nadi-agent/internal/version.Agent=$VERSION" \
+                      -ldflags "-s -w -X nadi-agent/internal/version.Agent=${VERSION}" \
                       -o dist/nadi-agent-linux-amd64 \
                       ./cmd/nadi-agent
 
                   GOOS=linux GOARCH=arm64 go build \
                       -trimpath \
-                      -ldflags "-s -w -X nadi-agent/internal/version.Agent=$VERSION" \
+                      -ldflags "-s -w -X nadi-agent/internal/version.Agent=${VERSION}" \
                       -o dist/nadi-agent-linux-arm64 \
                       ./cmd/nadi-agent
 
                   chmod 0755 dist/nadi-agent-linux-amd64 dist/nadi-agent-linux-arm64
 
-                  test "$(dist/nadi-agent-linux-amd64 --version)" = "NADI Agent $VERSION"
+                  test "$(dist/nadi-agent-linux-amd64 --version)" = "NADI Agent ${VERSION}"
                   file dist/nadi-agent-linux-amd64 | grep -q 'x86-64'
                   file dist/nadi-agent-linux-arm64 | grep -q 'ARM aarch64'
 
                   (
                       cd dist
                       sha256sum nadi-agent-linux-amd64 nadi-agent-linux-arm64 > SHA256SUMS
+                      sha256sum --check SHA256SUMS
                   )
 
+            - name: Upload validation artifacts
+              uses: actions/upload-artifact@v4
+              with:
+                  name: nadi-agent-${{ steps.release.outputs.version }}-linux
+                  path: |
+                      dist/nadi-agent-linux-amd64
+                      dist/nadi-agent-linux-arm64
+                      dist/SHA256SUMS
+                  if-no-files-found: error
+                  retention-days: 14
+
             - name: Publish GitHub Release assets
+              if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
               uses: softprops/action-gh-release@v2
               with:
                   generate_release_notes: true
