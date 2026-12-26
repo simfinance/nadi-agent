@@ -225,6 +225,12 @@ systemctl()
     printf '%s\n' "$*" >> "${SYSTEMCTL_EVENTS}"
 }
 
+# Ownership changes are host-level operations; keep this test isolated and non-root.
+chown()
+{
+    :
+}
+
 install_service
 
 assert grep -Fqx 'User=nadi-agent' "${SERVICE_FILE}"
