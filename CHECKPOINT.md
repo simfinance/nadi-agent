@@ -235,3 +235,41 @@ Tidak ada tag release, GitHub Release, atau perintah instalasi produksi yang dip
 ### Batasan keputusan
 
 Tidak ada release tag atau publikasi binary pada sesi ini. Pengujian instalasi pengguna tetap ditahan sampai validasi pra-instalasi dan release candidate selesai.
+
+
+---
+
+## Entry 2026-12-26 — Release artifact validation without publishing
+
+**Status:** Workflow update committed. Automated validation on the main branch is pending; no release tag or public release was created.
+
+**Waktu pencatatan:** 2026-12-26 14:46 WIB (UTC+07:00)
+
+**Repository:** `simfinance/nadi-agent`  
+**Branch:** `main`
+
+### Pekerjaan yang diselesaikan
+
+1. Memeriksa ulang hasil CI terbaru Agent Core dan Central; keduanya berstatus success. Laravel Agent tidak memiliki commit baru sejak baseline CI terakhir yang sudah lulus.
+2. Memperbarui `.github/workflows/release.yml` agar build artefak release juga divalidasi pada setiap push ke `main`.
+3. Menambahkan opsi `workflow_dispatch` untuk menjalankan validasi build non-publishing dengan label versi yang ditentukan.
+4. Memisahkan validasi build dari publikasi release. Langkah `softprops/action-gh-release` hanya berjalan untuk push tag dengan format `v*`; push ke `main` dan workflow dispatch tidak menerbitkan release.
+5. Menambahkan upload artefak validasi AMD64, ARM64, dan `SHA256SUMS` ke GitHub Actions dengan masa retensi 14 hari.
+6. Memastikan workflow memeriksa version output kedua binary, arsitektur ELF melalui `file`, dan checksum dengan `sha256sum --check`.
+
+### Commit
+
+- Workflow release validation: `41fbee821cbf11e84220812ce4c11a981623f804`.
+
+### Pekerjaan yang masih terbuka
+
+1. Menunggu hasil GitHub Actions untuk commit workflow ini dan memperbaiki setiap kegagalan yang ditemukan.
+2. Memeriksa artefak hasil build CI: binary AMD64, binary ARM64, version output, dan checksum.
+3. Menambahkan/menjalankan automated installer tests untuk failure path, idempotency, update, uninstall, dan preserve-state.
+4. Menjalankan validasi pada disposable Ubuntu/systemd AMD64 dan ARM64.
+5. Memvalidasi registrasi pending, approval, penerimaan host telemetry, dan suspend pada Central aktual.
+6. Tidak membuat tag atau mempublikasikan release sampai release gates disetujui dan lulus.
+
+### Batasan keputusan
+
+Push ke `main` hanya membangun dan mengunggah artefak CI. Tidak ada GitHub Release yang dibuat oleh perubahan ini. Installer produksi tetap belum boleh dipromosikan sebelum artefak dan pengujian host nyata diverifikasi.
