@@ -290,3 +290,61 @@ Workflow release dipisah menjadi dua job agar validasi rutin pada `main` tidak m
 **Commit koreksi workflow:** `503bd72b69260bf3fd7f17dd0a444f307f152c4a`.
 
 Hasil CI untuk commit ini masih harus diperiksa. Perubahan ini tidak membuat tag atau GitHub Release.
+
+
+---
+
+## Entry 2026-12-26 — Verifikasi artefak CI dan smoke test installer
+
+**Status:** Build artefak non-publishing berhasil diverifikasi. Smoke test installer ditambahkan dan menunggu CI terbaru.
+
+**Waktu pencatatan:** 2026-12-26 15:05 WIB (UTC+07:00)
+
+**Repository:** `simfinance/nadi-agent`  
+**Branch:** `main`
+
+### Hasil verifikasi artefak
+
+GitHub Actions — [Agent Core Release run #4](https://github.com/simfinance/nadi-agent/actions/runs/51917611623)
+
+- Unit tests: success.
+- Race tests: success.
+- go vet: success.
+- Linux AMD64 dan ARM64 build: success.
+- Version stamping: success.
+- Upload artefak: success.
+- Job publish: skipped sesuai desain karena trigger bukan tag release.
+
+Artefak CI diunduh dan diperiksa secara terpisah:
+- ZIP berisi binary AMD64, binary ARM64, dan `SHA256SUMS`.
+- `sha256sum --check SHA256SUMS`: kedua binary valid.
+- `file`: AMD64 terdeteksi sebagai ELF x86-64 dan ARM64 sebagai ELF ARM aarch64.
+- Binary AMD64 menghasilkan `NADI Agent 0.0.0-ci.4`.
+
+Tidak ada GitHub Release atau tag yang dibuat.
+
+### Pekerjaan yang diselesaikan pada entry ini
+
+1. Menambahkan `tests/installer-smoke.sh` untuk memeriksa instalasi binary ke direktori test, checksum valid, checksum salah, checksum tanpa asset arsitektur yang diminta, binary yang gagal version check, dan urutan tahapan instalasi.
+2. Menambahkan eksekusi smoke test installer ke workflow Go validation.
+3. Mempertahankan alur installer sederhana: verifikasi SHA-256 sebelum membuat akun runtime dan direktori konfigurasi/state.
+4. Memisahkan job build dan publish agar build rutin hanya memerlukan `contents: read`; job publish hanya aktif untuk tag release.
+
+### Commit
+
+- Release workflow dan pemisahan permission: `503bd72b69260bf3fd7f17dd0a444f307f152c4a`.
+- Checkpoint sebelumnya: `02bb4043976e1dc265d0f646d871f03c6e35aa7d`.
+- Installer smoke test: `960672979f2b2077100425f4ea9826a761f9c351`.
+- Integrasi smoke test ke CI: `21bfad49f09407f7594342a709c361aef43790af`.
+
+### Pekerjaan yang masih terbuka
+
+1. Menunggu CI terbaru untuk smoke test installer dan memperbaiki jika ada kegagalan.
+2. Memeriksa hasil artifact upload dari workflow terbaru.
+3. Melakukan pengujian pada disposable Ubuntu/systemd AMD64 dan ARM64 untuk fresh install, repeat install, update, uninstall, preserve-state, dan Central unavailable.
+4. Memvalidasi enrollment pending, approval, host telemetry, dan suspend terhadap deployment Central aktual.
+5. Tidak membuat tag atau memublikasikan release sebelum release gates diselesaikan dan disetujui.
+
+### Batasan keputusan
+
+Tidak menambahkan signing, token, bearer credential, atau mekanisme keamanan tambahan. SHA-256 tetap menjadi pemeriksaan integritas distribusi yang disetujui. Artefak CI bukan release produksi dan tidak boleh dipakai sebagai URL instalasi latest.
