@@ -87,7 +87,7 @@ BINARY
 
         case "${CHECKSUM_MODE}" in
             valid)
-                sha256sum "${binary_path}" > "${output_path}"
+                (cd "$(dirname "${binary_path}")" && sha256sum "$(basename "${binary_path}")") > "${output_path}"
                 ;;
             invalid)
                 printf '%064d  nadi-agent-linux-amd64\n' 0 > "${output_path}"
