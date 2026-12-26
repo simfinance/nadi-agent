@@ -38,6 +38,9 @@ jobs:
             - name: Validate installer shell syntax
               run: bash -n install.sh
 
+            - name: Run installer smoke tests
+              run: bash tests/installer-smoke.sh
+
             - name: Check gofmt
               run: |
                   files="$(gofmt -l .)"
