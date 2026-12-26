@@ -360,3 +360,15 @@ Run Go validation #899 menemukan ketidaksesuaian pada fixture checksum test, buk
 
 - Commit koreksi: `42e8d5f442e0ac94283f87fed4aa564a5733d3ed`.
 - CI untuk commit koreksi harus lulus sebelum smoke test dianggap tervalidasi.
+
+
+---
+
+## Koreksi append-only — smoke test tanpa hak root
+
+**Waktu pencatatan:** 2026-12-26 15:12 WIB (UTC+07:00)
+
+Run Go validation #901 berhasil menjalankan syntax check tetapi smoke test berhenti karena test mencoba mengubah owner direktori sementara menjadi root pada GitHub-hosted runner non-root. Installer produksi tetap harus mengatur ownership root/non-root; test harness sekarang membungkus perintah `install` agar mengabaikan flag ownership hanya untuk direktori sementara test dan tetap menjalankan binary install/copy yang sebenarnya.
+
+- Commit koreksi: `e9c83a89396cfd167b59204a102956f26e6c705c`.
+- Menunggu CI berikutnya; jangan menganggap smoke test lulus sebelum job tersebut success.
