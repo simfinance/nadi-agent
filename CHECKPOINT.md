@@ -273,3 +273,20 @@ Tidak ada release tag atau publikasi binary pada sesi ini. Pengujian instalasi p
 ### Batasan keputusan
 
 Push ke `main` hanya membangun dan mengunggah artefak CI. Tidak ada GitHub Release yang dibuat oleh perubahan ini. Installer produksi tetap belum boleh dipromosikan sebelum artefak dan pengujian host nyata diverifikasi.
+
+
+---
+
+## Koreksi append-only — pemisahan permission build dan publish
+
+**Waktu pencatatan:** 2026-12-26 14:48 WIB (UTC+07:00)
+
+Workflow release dipisah menjadi dua job agar validasi rutin pada `main` tidak memperoleh permission untuk membuat GitHub Release:
+
+1. Job `build` hanya memiliki `contents: read`, menjalankan seluruh test/build/checksum, dan mengunggah artefak tervalidasi.
+2. Job `publish` hanya berjalan pada push tag `v*`, memiliki `contents: write`, mengunduh artefak dari job build, lalu menerbitkan GitHub Release.
+3. Build pada push `main` dan workflow dispatch tetap non-publishing.
+
+**Commit koreksi workflow:** `503bd72b69260bf3fd7f17dd0a444f307f152c4a`.
+
+Hasil CI untuk commit ini masih harus diperiksa. Perubahan ini tidak membuat tag atau GitHub Release.
