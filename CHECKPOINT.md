@@ -348,3 +348,15 @@ Tidak ada GitHub Release atau tag yang dibuat.
 ### Batasan keputusan
 
 Tidak menambahkan signing, token, bearer credential, atau mekanisme keamanan tambahan. SHA-256 tetap menjadi pemeriksaan integritas distribusi yang disetujui. Artefak CI bukan release produksi dan tidak boleh dipakai sebagai URL instalasi latest.
+
+
+---
+
+## Koreksi append-only — format checksum pada installer smoke test
+
+**Waktu pencatatan:** 2026-12-26 15:10 WIB (UTC+07:00)
+
+Run Go validation #899 menemukan ketidaksesuaian pada fixture checksum test, bukan pada installer: mock test menulis path absolut sebagai nama file checksum, sedangkan release `SHA256SUMS` menggunakan nama asset relatif. Fixture diperbaiki agar menghasilkan checksum dengan basename asset yang sama seperti release sebenarnya.
+
+- Commit koreksi: `42e8d5f442e0ac94283f87fed4aa564a5733d3ed`.
+- CI untuk commit koreksi harus lulus sebelum smoke test dianggap tervalidasi.
