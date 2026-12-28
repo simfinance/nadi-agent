@@ -197,6 +197,9 @@ ensure_runtime_account()
     printf 'account\n' >> "${EVENTS}"
 }
 
+# Preserve the real service writer before replacing it for install-order assertions.
+eval "$(declare -f install_service | sed '1s/install_service/install_service_real/')"
+
 prepare_directories()
 {
     printf 'directories\n' >> "${EVENTS}"
@@ -231,7 +234,7 @@ chown()
     :
 }
 
-install_service
+install_service_real
 
 assert grep -Fqx 'User=nadi-agent' "${SERVICE_FILE}"
 assert grep -Fqx 'Group=nadi-agent' "${SERVICE_FILE}"
