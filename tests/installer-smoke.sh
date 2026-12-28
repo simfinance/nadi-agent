@@ -265,7 +265,7 @@ if ! install_service_real > "${TEST_ROOT}/central-unavailable.log" 2>&1; then
     exit 1
 fi
 
-assert grep -Fq 'Service could not start immediately' "${TEST_ROOT}/central-unavailable.log"
+assert grep -Fq 'The service could not start immediately' "${TEST_ROOT}/central-unavailable.log"
 assert grep -Fq 'restart nadi-agent' "${SYSTEMCTL_EVENTS}"
 SYSTEMCTL_RESTART_FAIL="false"
 
