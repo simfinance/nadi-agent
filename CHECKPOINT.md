@@ -525,3 +525,43 @@ Go validation run [#52301643015](https://github.com/simfinance/nadi-agent/action
 
 - Commit koreksi: `12c381a2095e2eb9f375fcae12cbb494dc42088a`.
 - CI ulang masih harus lulus sebelum test dinyatakan valid.
+
+
+---
+
+## Entry 2026-12-28 — Binary update dan preservasi runtime state
+
+**Status:** Test update binary ditambahkan; CI untuk commit ini belum diverifikasi. Tidak ada perubahan pada installer produksi dan tidak ada release yang diterbitkan.
+
+**Repository:** `simfinance/nadi-agent`  
+**Branch:** `main`
+
+### Verifikasi baseline
+
+- Go validation run [#52301770744](https://github.com/simfinance/nadi-agent/actions/runs/52301770744): **success** untuk shell syntax, installer smoke test, gofmt, unit tests, race tests, go vet, serta Linux AMD64/ARM64 build.
+- Release validation run untuk commit baseline masih pending saat pekerjaan dilanjutkan.
+- Central dan Laravel Agent tidak memiliki commit baru sejak baseline yang diverifikasi; CI terakhir keduanya success.
+
+### Pekerjaan yang ditambahkan
+
+1. Mempertahankan definisi asli `download_release` sebelum fungsi diganti mock untuk pengujian urutan instalasi.
+2. Menambahkan fixture binary dengan versi yang dapat diubah agar test dapat membedakan binary lama dan binary hasil update.
+3. Menjalankan implementasi asli `download_release` terhadap binary lama yang sudah terpasang.
+4. Memverifikasi binary hasil update menggantikan versi sebelumnya dan file sementara `.new` tidak tertinggal.
+5. Memverifikasi konfigurasi Central, custom setting, identity, dan queued telemetry spool tetap sama setelah update binary.
+6. Test menggunakan direktori sementara dan mock download; belum menggantikan pengujian update pada host Ubuntu/systemd nyata.
+
+### Commit
+
+- Binary update/preserve-state smoke test: `a55ddb6c24b6386aabf973f14c2cdc183ce427ba`.
+
+### Pekerjaan yang masih terbuka
+
+1. Menunggu dan menindaklanjuti Go validation serta release build validation untuk perubahan ini.
+2. Menjalankan install/update/uninstall dan service lifecycle pada disposable Ubuntu/systemd AMD64 dan ARM64.
+3. Memvalidasi enrollment pending, approval, telemetry, dan suspend terhadap Central aktual.
+4. Tidak membuat tag atau GitHub Release sebelum seluruh release gates selesai dan disetujui.
+
+### Batasan
+
+Perubahan hanya memperluas test harness. Installer produksi tidak diubah. Test ini memverifikasi atomic binary replacement dan preservasi file pada filesystem sementara, bukan kepemilikan, permission, atau systemd lifecycle host nyata.
