@@ -495,3 +495,13 @@ Run Go validation [#908](https://github.com/simfinance/nadi-agent/actions/runs/5
 ### Batasan
 
 Test ini menggunakan mock systemctl dan filesystem sementara pada GitHub runner. Ini memverifikasi perilaku fungsi installer yang diuji, bukan pengganti validasi systemd host nyata. Tidak ada release tag atau publikasi release.
+
+
+---
+
+## Koreksi append-only — assertion warning Central unavailable
+
+Review assertion pada test Central unavailable menemukan perbedaan kapitalisasi antara pesan installer `The service could not start immediately` dan pola grep test. Assertion disesuaikan agar mencocokkan pesan aktual; tidak ada perubahan pada installer atau perilaku runtime.
+
+- Commit koreksi test: `9e595a58398380aaed994b5df22ce0e64eeee580`.
+- CI untuk commit koreksi dan checkpoint terbaru tetap harus diverifikasi.
