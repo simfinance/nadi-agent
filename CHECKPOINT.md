@@ -455,3 +455,43 @@ Run Go validation [#908](https://github.com/simfinance/nadi-agent/actions/runs/5
 1. Verifikasi CI commit koreksi.
 2. Tambahkan pengujian repeat-install/update dan preservasi konfigurasi/state dengan direktori yang telah ada.
 3. Lanjutkan pengujian host Ubuntu/systemd AMD64 dan ARM64 serta integrasi Central aktual.
+
+
+---
+
+## Entry 2026-12-28 — Repeat setup dan Central unavailable smoke coverage
+
+**Status:** Test coverage ditambahkan; CI commit perubahan ini masih harus diverifikasi. Belum ada pengujian host Ubuntu/systemd nyata dan belum ada release yang diterbitkan.
+
+**Repository:** `simfinance/nadi-agent`  
+**Branch:** `main`
+
+### Verifikasi baseline
+
+- Go validation run [#910](https://github.com/simfinance/nadi-agent/actions/runs/52300679255): **success** untuk syntax installer, installer smoke test, gofmt, unit tests, race tests, go vet, Linux AMD64 build, dan Linux ARM64 build.
+- Release validation run [#18](https://github.com/simfinance/nadi-agent/actions/runs/52300679251): build **success**; publish **skipped** karena commit bukan push tag release.
+- Commit baseline: `e518976e07da9df1bfc3568bf6e04e5d609e4c55`.
+
+### Pekerjaan yang ditambahkan
+
+1. Memperluas installer smoke test untuk menjalankan kembali implementasi asli `prepare_directories` pada direktori konfigurasi dan state yang sudah berisi data.
+2. Memastikan konfigurasi Central dan custom setting yang telah ada tidak ditimpa saat direktori disiapkan ulang.
+3. Memastikan identity dan queued telemetry spool tetap tersedia setelah persiapan direktori diulang.
+4. Menambahkan simulasi kegagalan `systemctl restart` untuk memeriksa bahwa installer tetap menyelesaikan pemasangan unit dan mengeluarkan peringatan ketika service belum dapat dimulai, termasuk saat Central tidak tersedia.
+5. Tidak mengubah protokol, mekanisme approval, atau menambah token/signing.
+
+### Commit
+
+- Test coverage repeat setup dan Central outage: `ba1df08d952ccac12165fa7910bba8d8952af105`.
+
+### Pekerjaan yang masih terbuka
+
+1. Menunggu CI untuk test coverage baru dan memperbaiki kegagalan jika ditemukan.
+2. Memeriksa apakah skenario update binary dan preservasi state secara end-to-end perlu ditambahkan pada harness tanpa mengklaim sebagai pengganti host nyata.
+3. Menjalankan fresh install, repeat install, update, uninstall, dan preserve-state pada disposable Ubuntu/systemd AMD64 serta ARM64.
+4. Memvalidasi enrollment pending, approval, telemetry, dan suspend terhadap Central aktual.
+5. Tidak membuat tag atau GitHub Release sebelum release gates selesai dan disetujui.
+
+### Batasan
+
+Test ini menggunakan mock systemctl dan filesystem sementara pada GitHub runner. Ini memverifikasi perilaku fungsi installer yang diuji, bukan pengganti validasi systemd host nyata. Tidak ada release tag atau publikasi release.
