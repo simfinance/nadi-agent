@@ -27,6 +27,7 @@ RELEASE_BASE_URL="https://example.invalid/releases/latest/download"
 ARCH="amd64"
 CHECKSUM_MODE="valid"
 BINARY_MODE="valid"
+BINARY_VERSION="installer-test"
 
 # The GitHub-hosted runner is not root; ignore ownership flags in this isolated temp directory.
 install()
@@ -87,12 +88,13 @@ curl()
 #!/usr/bin/env bash
 
 if [[ "${1:-}" == "--version" ]]; then
-    printf 'NADI Agent installer-test\n'
+    printf 'NADI Agent VERSION_PLACEHOLDER\n'
     exit 0
 fi
 
 exit 0
 BINARY
+            sed -i "s/VERSION_PLACEHOLDER/${BINARY_VERSION}/" "${output_path}"
         else
             cat > "${output_path}" <<'BINARY'
 #!/usr/bin/env bash
@@ -202,6 +204,7 @@ ensure_runtime_account()
 }
 
 # Preserve the real service writer before replacing it for install-order assertions.
+eval "$(declare -f download_release | sed '1s/download_release/download_release_real/')"
 eval "$(declare -f install_service | sed '1s/install_service/install_service_real/')"
 eval "$(declare -f prepare_directories | sed '1s/prepare_directories/prepare_directories_real/')"
 
@@ -286,6 +289,34 @@ assert grep -Fqx 'identity-preserved' "${STATE_ROOT}/state/identity.json"
 assert grep -Fqx 'queued-telemetry' "${STATE_ROOT}/spool/batch.json"
 assert test -d "${STATE_ROOT}/state"
 assert test -d "${STATE_ROOT}/spool"
+
+# Updating the binary must replace it atomically without touching configuration or state.
+mkdir -p "$(dirname "${BINARY_PATH}")"
+cat > "${BINARY_PATH}" <<'OLD_BINARY'
+#!/usr/bin/env bash
+
+if [[ "${1:-}" == "--version" ]]; then
+    printf 'NADI Agent previous-version\n'
+    exit 0
+fi
+
+exit 0
+OLD_BINARY
+chmod 0755 "${BINARY_PATH}"
+
+assert test "$("${BINARY_PATH}" --version)" = "NADI Agent previous-version"
+
+BINARY_VERSION="updated-version"
+CHECKSUM_MODE="valid"
+BINARY_MODE="valid"
+download_release_real
+
+assert test "$("${BINARY_PATH}" --version)" = "NADI Agent updated-version"
+assert test ! -e "${BINARY_PATH}.new"
+assert grep -Fqx 'NADI_CENTRAL_URL=https://existing-central.example.test' "${CONFIG_FILE}"
+assert grep -Fqx 'CUSTOM_SETTING=keep-me' "${CONFIG_FILE}"
+assert grep -Fqx 'identity-preserved' "${STATE_ROOT}/state/identity.json"
+assert grep -Fqx 'queued-telemetry' "${STATE_ROOT}/spool/batch.json"
 
 # Uninstall must remove executable/service files but retain configuration and state.
 CONFIG_DIR="${TEST_ROOT}/etc/nadi"
