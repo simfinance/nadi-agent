@@ -515,3 +515,13 @@ Go validation run [#52301491475](https://github.com/simfinance/nadi-agent/action
 
 - Commit koreksi: `42a4689e13ee377684108a7f4f1c4f80dac7585e`.
 - Menunggu CI terbaru; test coverage belum dinyatakan lulus.
+
+
+---
+
+## Koreksi append-only — teks lengkap warning restart service
+
+Go validation run [#52301643015](https://github.com/simfinance/nadi-agent/actions/runs/52301643015) berhasil melewati shell syntax, tetapi smoke test gagal karena assertion warning tidak mencocokkan teks lengkap yang dicetak installer. Pesan aktual diawali `The service...`; pola assertion diperbarui untuk mencocokkan frasa tersebut. Simulasi restart failure telah mencapai jalur yang diuji; kegagalan run ini berasal dari assertion teks.
+
+- Commit koreksi: `12c381a2095e2eb9f375fcae12cbb494dc42088a`.
+- CI ulang masih harus lulus sebelum test dinyatakan valid.
