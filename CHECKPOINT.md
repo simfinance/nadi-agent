@@ -426,3 +426,32 @@ Review manual setelah penambahan skenario uninstall menemukan bahwa fixture perl
 
 - Commit koreksi: `d1f4c356b7b13186d5aa4bda4e4dfcc9bc14beb6`.
 - CI untuk rangkaian test lifecycle terbaru tetap harus lulus sebelum coverage ini dinyatakan tervalidasi.
+
+
+---
+
+## Koreksi append-only — pemanggilan real systemd unit writer dalam smoke test
+
+**Waktu pencatatan:** 2026-12-28 (UTC+07:00)
+
+Run Go validation [#908](https://github.com/simfinance/nadi-agent/actions/runs/52027443742) gagal pada assertion file systemd. Log menunjukkan installer smoke test mengganti fungsi `install_service` dengan mock untuk menguji urutan instalasi, lalu tanpa sengaja memanggil mock yang sama ketika bermaksud menguji isi unit systemd sebenarnya. Installer produksi tidak menjadi penyebab kegagalan.
+
+### Koreksi
+
+1. Test sekarang menyimpan definisi asli `install_service` sebagai `install_service_real` sebelum fungsi tersebut diganti oleh mock urutan instalasi.
+2. Skenario verifikasi systemd secara eksplisit memanggil `install_service_real`, dengan `SERVICE_FILE` diarahkan ke direktori sementara.
+3. Pemeriksaan isi unit, perintah systemctl, dan uninstall/preserve-state tetap dipertahankan. Tidak ada assertion yang dilonggarkan.
+
+**Commit koreksi:** `bf39dd872e0d676efb3c6d1eb186b1975ca6798a`.
+
+### Status
+
+- Release validation run #16: build success; publish skipped karena tidak ada tag release.
+- Go validation run #908: failure hanya pada installer smoke test; langkah Go lainnya dilewati oleh workflow setelah kegagalan tersebut.
+- CI untuk commit koreksi ini harus lulus sebelum smoke test lifecycle dianggap tervalidasi.
+
+### Pekerjaan berikutnya
+
+1. Verifikasi CI commit koreksi.
+2. Tambahkan pengujian repeat-install/update dan preservasi konfigurasi/state dengan direktori yang telah ada.
+3. Lanjutkan pengujian host Ubuntu/systemd AMD64 dan ARM64 serta integrasi Central aktual.
