@@ -565,3 +565,14 @@ Go validation run [#52301643015](https://github.com/simfinance/nadi-agent/action
 ### Batasan
 
 Perubahan hanya memperluas test harness. Installer produksi tidak diubah. Test ini memverifikasi atomic binary replacement dan preservasi file pada filesystem sementara, bukan kepemilikan, permission, atau systemd lifecycle host nyata.
+
+
+---
+
+## Koreksi append-only — menyimpan downloader asli sebelum mock
+
+Go validation run [#52302173688](https://github.com/simfinance/nadi-agent/actions/runs/52302173688) gagal pada assertion versi binary setelah skenario update. Pemeriksaan log dan urutan deklarasi test menunjukkan bahwa fungsi `download_release_real` tersalin setelah `download_release` diganti mock urutan instalasi. Akibatnya test memanggil mock, bukan implementasi downloader asli. Test diperbaiki dengan menyimpan fungsi asli sebelum deklarasi mock.
+
+- Commit koreksi: `a187dc487b4f2ecdae3e476d41b36e770e5c5a5f`.
+- Installer produksi tidak berubah.
+- CI koreksi harus lulus sebelum binary update/preserve-state smoke test dinyatakan valid.
