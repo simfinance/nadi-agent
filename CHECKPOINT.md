@@ -505,3 +505,13 @@ Review assertion pada test Central unavailable menemukan perbedaan kapitalisasi 
 
 - Commit koreksi test: `9e595a58398380aaed994b5df22ce0e64eeee580`.
 - CI untuk commit koreksi dan checkpoint terbaru tetap harus diverifikasi.
+
+
+---
+
+## Koreksi append-only — isolasi direktori log pada repeat setup test
+
+Go validation run [#52301491475](https://github.com/simfinance/nadi-agent/actions/runs/52301491475) menemukan bahwa skenario repeat setup menjalankan implementasi asli `prepare_directories`, yang membuat `/var/log/nadi` secara langsung. Pada GitHub-hosted runner non-root, operasi tersebut ditolak. Test wrapper kini memetakan direktori log tersebut ke direktori sementara test, sama seperti direktori konfigurasi dan state. Ini masalah isolasi test, bukan kegagalan installer pada host root.
+
+- Commit koreksi: `42a4689e13ee377684108a7f4f1c4f80dac7585e`.
+- Menunggu CI terbaru; test coverage belum dinyatakan lulus.
