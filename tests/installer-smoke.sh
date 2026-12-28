@@ -193,6 +193,8 @@ detect_platform()
     printf 'platform\n' >> "${EVENTS}"
 }
 
+# Preserve the real downloader before replacing it with the install-order mock.
+eval "$(declare -f download_release | sed '1s/download_release/download_release_real/')"
 download_release()
 {
     printf 'download\n' >> "${EVENTS}"
@@ -204,7 +206,6 @@ ensure_runtime_account()
 }
 
 # Preserve the real service writer before replacing it for install-order assertions.
-eval "$(declare -f download_release | sed '1s/download_release/download_release_real/')"
 eval "$(declare -f install_service | sed '1s/install_service/install_service_real/')"
 eval "$(declare -f prepare_directories | sed '1s/prepare_directories/prepare_directories_real/')"
 
