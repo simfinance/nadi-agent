@@ -38,6 +38,10 @@ install()
             -o|-g)
                 shift 2
                 ;;
+            /var/log/nadi)
+                arguments+=("${TEST_ROOT}/var/log/nadi")
+                shift
+                ;;
             *)
                 arguments+=("$1")
                 shift
