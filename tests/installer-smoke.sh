@@ -199,6 +199,7 @@ ensure_runtime_account()
 
 # Preserve the real service writer before replacing it for install-order assertions.
 eval "$(declare -f install_service | sed '1s/install_service/install_service_real/')"
+eval "$(declare -f prepare_directories | sed '1s/prepare_directories/prepare_directories_real/')"
 
 prepare_directories()
 {
@@ -223,9 +224,15 @@ SERVICE_NAME="nadi-agent"
 SYSTEMCTL_EVENTS="${TEST_ROOT}/systemctl-events"
 mkdir -p "$(dirname "${SERVICE_FILE}")"
 
+SYSTEMCTL_RESTART_FAIL="false"
+
 systemctl()
 {
     printf '%s\n' "$*" >> "${SYSTEMCTL_EVENTS}"
+
+    if [[ "$1" == "restart" && "${SYSTEMCTL_RESTART_FAIL}" == "true" ]]; then
+        return 1
+    fi
 }
 
 # Ownership changes are host-level operations; keep this test isolated and non-root.
@@ -245,6 +252,36 @@ assert grep -Fqx 'ReadWritePaths=/var/lib/nadi/state /var/lib/nadi/spool /var/lo
 assert grep -Fqx 'daemon-reload' "${SYSTEMCTL_EVENTS}"
 assert grep -Fqx 'enable nadi-agent' "${SYSTEMCTL_EVENTS}"
 assert grep -Fqx 'restart nadi-agent' "${SYSTEMCTL_EVENTS}"
+
+# A temporary Central outage must not make service installation fail.
+SYSTEMCTL_RESTART_FAIL="true"
+
+if ! install_service_real > "${TEST_ROOT}/central-unavailable.log" 2>&1; then
+    printf 'Service installation should tolerate an unavailable Central.\n' >&2
+    exit 1
+fi
+
+assert grep -Fq 'service could not start immediately' "${TEST_ROOT}/central-unavailable.log"
+assert grep -Fq 'restart nadi-agent' "${SYSTEMCTL_EVENTS}"
+SYSTEMCTL_RESTART_FAIL="false"
+
+# Re-running directory preparation must preserve existing configuration and runtime data.
+CONFIG_DIR="${TEST_ROOT}/repeat/etc/nadi"
+CONFIG_FILE="${CONFIG_DIR}/agent.env"
+STATE_ROOT="${TEST_ROOT}/repeat/var/lib/nadi"
+mkdir -p "${CONFIG_DIR}" "${STATE_ROOT}/state" "${STATE_ROOT}/spool"
+printf 'NADI_CENTRAL_URL=https://existing-central.example.test\nCUSTOM_SETTING=keep-me\n' > "${CONFIG_FILE}"
+printf 'identity-preserved\n' > "${STATE_ROOT}/state/identity.json"
+printf 'queued-telemetry\n' > "${STATE_ROOT}/spool/batch.json"
+
+prepare_directories_real
+
+assert grep -Fqx 'NADI_CENTRAL_URL=https://existing-central.example.test' "${CONFIG_FILE}"
+assert grep -Fqx 'CUSTOM_SETTING=keep-me' "${CONFIG_FILE}"
+assert grep -Fqx 'identity-preserved' "${STATE_ROOT}/state/identity.json"
+assert grep -Fqx 'queued-telemetry' "${STATE_ROOT}/spool/batch.json"
+assert test -d "${STATE_ROOT}/state"
+assert test -d "${STATE_ROOT}/spool"
 
 # Uninstall must remove executable/service files but retain configuration and state.
 CONFIG_DIR="${TEST_ROOT}/etc/nadi"
