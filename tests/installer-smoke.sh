@@ -142,6 +142,17 @@ assert()
     fi
 }
 
+NADI_AGENT_VERSION=""
+configure_release_url
+assert test "${RELEASE_BASE_URL}" = "https://github.com/simfinance/nadi-agent/releases/latest/download"
+
+NADI_AGENT_VERSION="v1.2.3-rc.1"
+configure_release_url
+assert test "${RELEASE_BASE_URL}" = "https://github.com/simfinance/nadi-agent/releases/download/v1.2.3-rc.1"
+
+NADI_AGENT_VERSION=""
+RELEASE_BASE_URL="https://example.invalid/releases/latest/download"
+
 assert_fails_without_installing()
 {
     local expected_message="$1"
