@@ -24,7 +24,7 @@ The approved target customer command is:
 curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash
 ```
 
-**Availability:** the standalone installer and tagged-release workflow are now implemented in the repository. The command is still not production-ready until a new compatible release is published with the AMD64/ARM64 binaries and `SHA256SUMS`. Older release assets were produced by the retired provisioning architecture and must not be used with this installer.
+**Availability:** the standalone installer and tagged-release workflow are implemented, and disposable Ubuntu 24.04/systemd lifecycle tests have passed on AMD64 and ARM64. The command is still not production-ready until a compatible release is published with both binaries and `SHA256SUMS`, and enrollment/approval/telemetry is validated against the live Central deployment. Older release assets belong to the retired provisioning architecture and must not be used with this installer.
 
 The installer detects Ubuntu/systemd and the supported CPU architecture, downloads the matching binary, verifies its SHA-256 checksum, configures a non-root system service, and registers Agent Core with Central. A new registration remains pending until a Central administrator approves it.
 
