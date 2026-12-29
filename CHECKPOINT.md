@@ -829,3 +829,51 @@ Tidak ada perubahan pada protokol, tidak ada release tag, dan tidak ada GitHub R
 ### Batasan
 
 Belum ada koneksi live, enrollment, approval, telemetry write, suspend/reactivate, atau perubahan data Central aktual. Belum ada trial binary release yang diterbitkan.
+
+
+---
+
+## Koreksi append-only — Central trial target, release pin, dan preflight jaringan
+
+**Waktu pencatatan:** 2026-12-29 (UTC+07:00)
+
+### Target Central dan temuan release
+
+- Central trial yang disetujui: `https://nadi.pesantrenalirsyad.org`.
+- URL tersebut cocok dengan default Central URL pada Agent Core installer.
+- Published prerelease terbaru yang ditemukan adalah `v0.7.6-rc.4`; tag menunjuk pada commit lama `ed33fbb187774892770e54fe53155c5a8ac37b97` yang masih menggunakan credential/Activation Grant/provisioning architecture terdahulu. Release tersebut tidak boleh dipasang dengan Agent Core host-only saat ini.
+- Central release manifest di source saat ini masih menyebut `0.7.6-rc.3`; harus disinkronkan ketika compatible trial release dibuat.
+
+### Perubahan yang dikerjakan
+
+1. Installer menerima `NADI_AGENT_VERSION` opsional untuk mengambil asset dari tag release yang dipilih secara eksplisit, termasuk prerelease. Tanpa variabel tersebut installer memakai GitHub latest stable.
+2. Format tag divalidasi sebelum URL release dibentuk.
+3. Default development version Agent diubah dari nilai release lama ke `0.8.0-dev`; build release tetap di-stamp dari tag melalui workflow.
+4. Ditambahkan `docs/LIVE-CENTRAL-TRIAL.md` dengan langkah trial, acceptance criteria, cleanup, dan batasan.
+5. Ditambahkan `tests/central-preflight.sh` serta workflow manual-only `.github/workflows/central-preflight.yml` untuk GET release manifest melalui HTTPS tanpa enrollment atau penulisan data.
+6. Central preflight workflow dibuat manual-only agar tidak menguji endpoint eksternal pada setiap commit.
+
+### Commit terkait
+
+- Release version pin support: `fb10783da16547d66fa43c0934f9dc5fafc41f71`.
+- Pinned release smoke coverage: `d09f080f3ed4c4c4c2c5c61936a674b62827a2ea`.
+- Regex validation correction: `2637797ea59fe6173b2bb0b299f1093cf45238af`.
+- Trial runbook: `c238588e72db3287fca57d086b1bfc4c68672e72`.
+- Read-only preflight script/workflow: `401a4c683e916caebf33a3ef1c7eacd3f1ed9bfe`, `bff03be4d707091895ba5bd0543c357a3d8441e3`.
+- Manual-only workflow: `33ea27e04bc3416c411e0aef153f8150788e6bbb`.
+- Development version default: `7edfb832885bb1e80778a4cc663bcae90768e1a1`.
+
+### Verifikasi dan batas jaringan
+
+1. Ubuntu/systemd lifecycle AMD64 dan ARM64 pada source terbaru saat ini [run #52466308884](https://github.com/simfinance/nadi-agent/actions/runs/52466308884): **success**.
+2. Go validation untuk source sebelum perubahan development-version terakhir telah melewati shell syntax, installer smoke (termasuk explicit prerelease URL), gofmt, dan unit tests; run #52466105189 kemudian dibatalkan ketika commit lebih baru masuk. Validasi lengkap untuk commit terbaru sedang berjalan pada [run #52466308938](https://github.com/simfinance/nadi-agent/actions/runs/52466308938).
+3. Release build validation untuk commit terbaru menunggu antrean pada [run #52466308940](https://github.com/simfinance/nadi-agent/actions/runs/52466308940).
+4. Read-only live Central preflight [run #52465947825](https://github.com/simfinance/nadi-agent/actions/runs/52465947825) gagal karena GitHub-hosted runner timeout membuka HTTPS connection (10 detik). Preflight sebelumnya pada [run #52466068790](https://github.com/simfinance/nadi-agent/actions/runs/52466068790) juga gagal. Container development juga gagal DNS lookup. Ini bukan bukti bahwa Central down; jaringan dari host trial harus diuji langsung.
+5. Tidak ada live enrollment, approval, telemetry write, suspend/reactivate, tag, atau GitHub Release yang dilakukan.
+
+### Gerbang berikutnya
+
+1. Jalankan read-only preflight dari host trial yang sebenarnya untuk memeriksa DNS, routing, TLS, manifest, Ubuntu/systemd, dan arsitektur.
+2. Setelah jaringan terkonfirmasi, siapkan compatible trial prerelease dari current `main` dengan asset AMD64, ARM64, dan `SHA256SUMS`. Penerbitan tag/release tetap menunggu persetujuan eksplisit.
+3. Sinkronkan Central release manifest ke versi trial yang benar.
+4. Install pada host trial yang disetujui, lalu verifikasi pending → admin approve → host telemetry → suspend → reactivate.
