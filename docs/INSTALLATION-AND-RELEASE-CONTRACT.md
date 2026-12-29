@@ -69,6 +69,8 @@ curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.
 
 The systemd service runs `nadi-agent --enroll` as `ExecStartPre`. Registration is idempotent: an existing registered identity is retained, and an incomplete registration request is retried from its persisted request body when the service restarts. The service starts host monitoring only after Central approval.
 
+For an explicitly selected release candidate, set `NADI_AGENT_VERSION` to the exact published tag (for example, `v1.2.3-rc.1`) when invoking the installer. The installer validates the version string and downloads only from that tag's release assets. When the variable is omitted, it uses GitHub's latest stable release. This explicit pin is intended for controlled trials; it must not be used to select the legacy `v0.7.6-rc.4` artifact.
+
 ### Central approval and activation
 
 1. After installation, sign in to NADI Central as an administrator.
