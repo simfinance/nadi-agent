@@ -3,7 +3,8 @@
 set -Eeuo pipefail
 
 REPOSITORY="simfinance/nadi-agent"
-RELEASE_BASE_URL="https://github.com/${REPOSITORY}/releases/latest/download"
+NADI_AGENT_VERSION="${NADI_AGENT_VERSION:-}"
+RELEASE_BASE_URL=""
 INSTALL_ROOT="/opt/nadi"
 BINARY_PATH="${INSTALL_ROOT}/bin/nadi-agent"
 CONFIG_DIR="/etc/nadi"
@@ -11,6 +12,22 @@ CONFIG_FILE="${CONFIG_DIR}/agent.env"
 STATE_ROOT="/var/lib/nadi"
 SERVICE_FILE="/etc/systemd/system/nadi-agent.service"
 SERVICE_NAME="nadi-agent"
+
+
+
+configure_release_url()
+{
+    if [[ -z "${NADI_AGENT_VERSION}" ]]; then
+        RELEASE_BASE_URL="https://github.com/${REPOSITORY}/releases/latest/download"
+        return
+    fi
+
+    if [[ ! "${NADI_AGENT_VERSION}" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+        fail "Invalid NADI_AGENT_VERSION. Use a version such as v1.2.3 or v1.2.3-rc.1."
+    fi
+
+    RELEASE_BASE_URL="https://github.com/${REPOSITORY}/releases/download/${NADI_AGENT_VERSION}"
+}
 
 log()
 {
@@ -237,6 +254,8 @@ install_or_update()
 main()
 {
     local command="${1:-install}"
+
+    configure_release_url
 
     case "$command" in
         install|--install|update|--update)
