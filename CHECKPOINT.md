@@ -761,3 +761,71 @@ Setelah pembaruan README dan installation contract yang menjelaskan prosedur akt
 README dan installation contract kini secara eksplisit menyatakan bahwa pengujian Ubuntu/systemd disposable sudah lulus, tetapi command instalasi pelanggan belum production-ready sampai release kompatibel dipublikasikan dan live Central enrollment/approval/telemetry tervalidasi.
 
 Tidak ada perubahan pada protokol, tidak ada release tag, dan tidak ada GitHub Release yang diterbitkan.
+
+
+---
+
+## Entry 2026-12-29 — Live Central trial target ditetapkan dan installer release pin disiapkan
+
+**Status:** Trial target telah ditetapkan. Installer mendukung pemilihan release candidate secara eksplisit. Automated checks untuk perubahan installer lulus. Live Central preflight/enrollment belum dijalankan.
+
+**Waktu pencatatan:** 2026-12-29 (UTC+07:00)
+
+**Repository:** `simfinance/nadi-agent`  
+**Branch:** `main`
+
+### Trial target
+
+- Central aktual yang disetujui untuk trial: `https://nadi.pesantrenalirsyad.org`.
+- URL ini sudah sama dengan default `NADI_CENTRAL_URL` pada installer.
+- Enrollment, Control Poll, dan telemetry akan memakai API Central:
+  - `POST /api/v1/nadi/agent/enroll`
+  - `POST /api/v1/nadi/agent/control/poll`
+  - `POST /api/v1/nadi/agent/telemetry/batches`
+- Trial tetap Agent Core-only: tidak mengirim Laravel application manifest dan tidak mengubah approval aplikasi.
+- Prosedur lengkap ada di `docs/LIVE-CENTRAL-TRIAL.md`.
+
+### Temuan kompatibilitas release
+
+1. GitHub releases API menunjukkan prerelease terbaru saat pemeriksaan adalah `v0.7.6-rc.4`.
+2. Tag tersebut menunjuk ke commit `ed33fbb187774892770e54fe53155c5a8ac37b97`, yang README-nya masih mendeskripsikan arsitektur lama: enrollment token, Agent/per-application credentials, Ed25519 Activation Grant, dan helper provisioning.
+3. Release tersebut tidak boleh dipasang dengan current host-only Agent Core installer walaupun nama dua binary cocok.
+4. Central `GET /api/v1/nadi/releases/manifest` masih menyebut `0.7.6-rc.3`, sehingga manifest itu stale terhadap prerelease lama `v0.7.6-rc.4`. Manifest perlu disinkronkan saat trial release kompatibel disiapkan.
+5. Tidak ada tag atau GitHub Release baru yang dibuat.
+
+### Perubahan installer
+
+- Installer sekarang menerima `NADI_AGENT_VERSION` opsional untuk mengunci download ke tag yang dipilih, termasuk prerelease.
+- Jika variabel tidak diisi, installer tetap memakai GitHub latest stable release.
+- Format versi divalidasi sebelum URL release dibentuk; ini mencegah URL path arbitrary.
+- Installer smoke test mencakup default latest-stable URL dan explicit prerelease URL.
+- Contoh trial command (hanya setelah compatible prerelease diterbitkan):
+  `curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo env NADI_AGENT_VERSION=vX.Y.Z-rc.1 bash`.
+
+### Commit terkait
+
+- Explicit release version support: `fb10783da16547d66fa43c0934f9dc5fafc41f71`.
+- Smoke test untuk pinned release: `d09f080f3ed4c4c4c2c5c61936a674b62827a2ea`.
+- Perbaikan regex validasi versi: `2637797ea59fe6173b2bb0b299f1093cf45238af`.
+- Live Central trial runbook: `c238588e72db3287fca57d086b1bfc4c68672e72`.
+- Link README ke runbook: `ea3ae0975ae8edec5f8671bcdfd20cade27fe846`.
+- Dokumentasi versi pin: `94329ceab0db4e80299c5604c469b22b92ab3ad0`.
+
+### Verifikasi
+
+1. Ubuntu/systemd lifecycle untuk AMD64 dan ARM64 pada commit `2637797ea59fe6173b2bb0b299f1093cf45238af`: [run #52465633170](https://github.com/simfinance/nadi-agent/actions/runs/52465633170) **success**.
+2. Go validation pada commit yang sama: [run #52465633327](https://github.com/simfinance/nadi-agent/actions/runs/52465633327) **success** — shell syntax, installer smoke termasuk version pin, gofmt, unit tests, race tests, go vet, AMD64 dan ARM64 builds.
+3. Release build validation [run #52465633150](https://github.com/simfinance/nadi-agent/actions/runs/52465633150) sedang berjalan ketika entry ini ditulis; belum ada publish job/tag.
+4. Central domain belum bisa diperiksa dari execution environment ini: DNS lookup `nadi.pesantrenalirsyad.org` gagal dari container/tool runtime. Ini tidak membuktikan Central down; preflight harus dijalankan dari server trial atau jaringan pengguna.
+
+### Gerbang trial yang masih terbuka
+
+1. Menjalankan read-only preflight dari host trial: DNS, HTTPS/TLS, Central manifest, Ubuntu/systemd, dan arsitektur.
+2. Memastikan release candidate kompatibel dibuat dari current `main`, lalu menerbitkan tag/release trial setelah persetujuan eksplisit.
+3. Menyinkronkan Central release manifest ke versi trial yang benar.
+4. Install pada host Ubuntu disposable yang disetujui, lihat pending di halaman admin, approve, verifikasi `server_metrics` dan `nginx_metrics`, suspend, reactivate, dan cleanup.
+5. Memastikan tidak ada Laravel app yang didaftarkan/diubah dalam trial Agent Core.
+
+### Batasan
+
+Belum ada koneksi live, enrollment, approval, telemetry write, suspend/reactivate, atau perubahan data Central aktual. Belum ada trial binary release yang diterbitkan.
