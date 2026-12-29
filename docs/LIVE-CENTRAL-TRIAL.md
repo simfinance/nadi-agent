@@ -116,6 +116,8 @@ Uninstall removes the systemd service and program binary while preserving `/etc/
 
 ## Current execution limitation
 
-The development execution environment used for this repository session cannot resolve `nadi.pesantrenalirsyad.org` (DNS lookup failed), and no SSH/remote-host execution connector is available in this session. This does not establish that the Central server is down. Run the read-only preflight commands from the intended trial host to verify its actual network/TLS reachability.
+A read-only GitHub Actions preflight was added at `.github/workflows/central-preflight.yml`. Run [#52465947825](https://github.com/simfinance/nadi-agent/actions/runs/52465947825) failed because the GitHub-hosted runner timed out while opening the HTTPS connection to Central (10-second connection timeout). The development container also could not resolve the hostname. These results describe the execution environments used for this test; they do **not** establish that Central is down or unreachable from the user's network.
+
+No SSH/remote-host execution connector is available in this session. Run the read-only preflight commands from the intended trial host itself to verify its actual DNS, routing, firewall, and TLS reachability. If the commands succeed on that host, the GitHub runner timeout can be treated as an external network-path restriction.
 
 No live enrollment, approval, suspend, telemetry write, tag, or GitHub Release has been performed by this runbook preparation.
