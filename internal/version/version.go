@@ -1,5 +1,5 @@
 package version
 
-var Agent = "0.7.6-rc.4"
+var Agent = "0.8.0-dev"
 
 const Protocol = "1"
