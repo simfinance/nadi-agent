@@ -670,3 +670,76 @@ Artefak ini merupakan artefak validasi CI, bukan GitHub Release produksi.
 ### Batasan
 
 Validasi CI, checksum, format binary, dan eksekusi AMD64 telah diperiksa. Hal-hal tersebut tidak membuktikan service systemd berjalan pada host Ubuntu nyata atau telemetry diterima Central aktual. Agent Core belum dinyatakan production-ready; tidak ada tag/release yang dibuat.
+
+
+---
+
+## Entry 2026-12-29 — Ubuntu systemd lifecycle AMD64/ARM64 dan kesiapan aktivasi Central
+
+**Status:** Disposable Ubuntu/systemd lifecycle validation lulus untuk AMD64 dan ARM64. Central lifecycle/approval test lulus di CI. Live production Central integration dan publikasi release masih terbuka.
+
+**Waktu pencatatan:** 2026-12-29 (UTC+07:00)
+
+**Repository:** `simfinance/nadi-agent`  
+**Branch:** `main`
+
+### Perubahan dan temuan installer
+
+1. Menambahkan `tests/installer-host-smoke.sh` dan workflow `.github/workflows/installer-host.yml` yang menjalankan pengujian pada runner Ubuntu 24.04 systemd AMD64 dan ARM64.
+2. Pengujian menjalankan installer sungguhan pada host disposable, bukan hanya memanggil fungsi dengan systemctl mock.
+3. Skenario host mencakup fresh install, service startup, update binary, preservasi konfigurasi/identity/spool, simulasi enrollment gagal saat Central tidak tersedia, pemulihan setelah enrollment kembali tersedia, dan uninstall yang tetap mempertahankan data.
+4. Pengujian pertama menemukan bug cleanup trap pada `download_release`: RETURN trap masih aktif setelah fungsi kembali dan mencoba mengakses variabel lokal yang sudah tidak tersedia ketika fungsi pemanggil selesai.
+5. Installer diperbaiki agar RETURN trap membersihkan direktori sementara dan menghapus trap setelah pemanggilan pertama. Perbaikan diuji ulang pada kedua arsitektur.
+6. Test fixture checksum diperbaiki agar memilih asset sesuai arsitektur runner (AMD64 atau ARM64).
+7. Failure marker untuk simulasi Central outage dipindahkan ke state directory yang terlihat oleh systemd service meskipun unit memakai `PrivateTmp=true`.
+8. README dan installation contract diperbarui dengan prosedur aktivasi admin Central serta status validasi terbaru. Kontrak Central juga dikoreksi: host telemetry memerlukan Agent Core installed+approved, bukan approval Laravel application.
+
+### Commit Agent Core terkait
+
+- Workflow host lifecycle: `add292d7d15873654ff1af1cb48b0463f418c6e7`.
+- Perbaikan cleanup trap installer: `5c01f845b816da5e37d6c36c860f4dec6db6a73a`.
+- Fixture checksum AMD64/ARM64: `3b4c02cb01e3b2e249a11e0e1d909194852f5742`.
+- Assertion outage berdasarkan service state: `71d849c525593d8a43b128688d0053d00524fd82`.
+- Marker outage yang terlihat oleh service: `7c91cd513e2fad14fc15f2ca34d6ae5b14472b87`.
+- Koreksi urutan deklarasi state path: `1a01d63ea7586d68ef05fc4ad5425654e51104a9`.
+- Koreksi kontrak approval Central: `a67ac4e754f081723bed600326ab509dc981ea3d`.
+- Dokumentasi install dan aktivasi Central: `eb302692717a00273c109688a775c2d83d91ce09`, `7c90b09d756973dd0982582c9d9f31a0eec04bb2`.
+
+### Verifikasi Agent Core
+
+1. Ubuntu/systemd host validation [run #52443636513](https://github.com/simfinance/nadi-agent/actions/runs/52443636513): **success** pada AMD64 dan ARM64.
+2. Host validation terbaru setelah dokumentasi diperbarui [run #52444173626](https://github.com/simfinance/nadi-agent/actions/runs/52444173626): **success** pada AMD64 dan ARM64.
+3. Go validation [run #52443636553](https://github.com/simfinance/nadi-agent/actions/runs/52443636553): **success** — shell syntax, installer smoke, gofmt, unit tests, race tests, go vet, Linux AMD64 dan ARM64 build.
+4. Release build validation [run #52443636532](https://github.com/simfinance/nadi-agent/actions/runs/52443636532): build **success**, upload artifact **success**, publish **skipped** karena bukan tag release.
+5. Go validation untuk commit dokumentasi terbaru `7c90b09d756973dd0982582c9d9f31a0eec04bb2` sedang berjalan pada [run #52444173606](https://github.com/simfinance/nadi-agent/actions/runs/52444173606); release validation untuk commit yang sama menunggu antrean pada [run #52444173649](https://github.com/simfinance/nadi-agent/actions/runs/52444173649).
+
+### Perubahan dan verifikasi Central
+
+1. Memperluas `AgentCoreApprovalTelemetryLifecycleTest` untuk mengirim `server_metrics` dan `nginx_metrics` dalam satu batch Agent Core-only.
+2. Memastikan host telemetry diterima setelah approval dan tetap ditolak setelah suspend.
+3. Memastikan Agent Core-only dengan `applications_count=0` muncul pada daftar **Management → Agent Core Approval**, sehingga administrator dapat menyetujui host producer tanpa Laravel application.
+4. Central CI [run #52444065593](https://github.com/simfinance/nadi-central/actions/runs/52444065593): **success** untuk PHP tests, Agent Core approval/list visibility, telemetry backend integration, dan Prometheus scrape.
+5. Commit test Central: `d682b2131718e1b1ba9fba541ed01310080174d8`, `b9f735184d4c5c1b86eb17d5e60b36146dda715e`, `dd64d22984f15c4167facdbccd2ac0f8de8d9286`.
+6. Checkpoint Central diperbarui secara append-only; commit terakhirnya `59a18400968a5410232a7a9d04c576aaeaa77c45`.
+
+### Prosedur aktivasi yang didokumentasikan
+
+- Administrator Central membuka `/management/agent-approvals`.
+- Agent Core-only tampil dengan jumlah aplikasi 0.
+- Admin memilih Approve; persetujuan ini hanya membuka host telemetry Agent Core.
+- Agent menerima status approved melalui Control Poll dan mulai mengirim host telemetry.
+- Suspend/Reactivate mengendalikan host scope; Laravel application approval tetap independen.
+
+### Release gates yang masih terbuka
+
+1. Validasi enrollment, Control Poll, host telemetry persistence, dan suspend terhadap deployment Central produksi yang sebenarnya. CI Central dan simulasi outage bukan pengganti koneksi produksi.
+2. Memublikasikan release kompatibel dengan asset AMD64, ARM64, dan `SHA256SUMS`. Belum ada tag/release yang dibuat.
+3. Setelah release dan live Central integration tervalidasi, jalur instalasi pelanggan baru dapat dinyatakan production-ready.
+
+### Batasan dan keputusan
+
+- Pengujian systemd pada Ubuntu 24.04 AMD64 dan ARM64 telah lulus, menggunakan test binary dan Central outage simulation.
+- Central lifecycle dan approval admin telah lulus dalam database/HTTP test CI Central.
+- Belum ada pendaftaran Agent Core percobaan pada Central produksi; tidak membuat record uji atau mengubah status server produksi tanpa persetujuan.
+- Tidak ada signing, bearer token, atau mekanisme keamanan tambahan yang ditambahkan.
+- Tidak ada tag atau GitHub Release yang diterbitkan.
