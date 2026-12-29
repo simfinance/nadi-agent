@@ -70,4 +70,4 @@ Registration sends the server identity and public `agent_instance_id` with `core
 
 No enrollment token, per-agent bearer credential, Ed25519 signing, signed Activation Grant, or complex key lifecycle is required.
 
-See [Agent Core Installation Decision](docs/INSTALLATION-AND-RELEASE-CONTRACT.md), [Approval-Only Runtime Contract](docs/APPROVAL-ONLY-RUNTIME-CONTRACT.md), and [NADI Technical Decision v1.0](docs/NADI-TECHNICAL-DECISION-v1.0.md).
+See [Agent Core Installation Decision](docs/INSTALLATION-AND-RELEASE-CONTRACT.md), [Live Central Trial Runbook](docs/LIVE-CENTRAL-TRIAL.md), [Approval-Only Runtime Contract](docs/APPROVAL-ONLY-RUNTIME-CONTRACT.md), and [NADI Technical Decision v1.0](docs/NADI-TECHNICAL-DECISION-v1.0.md).
