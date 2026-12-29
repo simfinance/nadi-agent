@@ -30,6 +30,17 @@ The installer detects Ubuntu/systemd and the supported CPU architecture, downloa
 
 The same script supports `--update`, `--status`, and `--uninstall`. Uninstall removes the service and program binary but preserves configuration, identity, state, and telemetry spool by default.
 
+### Central activation
+
+1. Sign in to NADI Central as an administrator.
+2. Open **Management → Agent Core Approval** (`/management/agent-approvals`).
+3. Find the new server by hostname and `agent_instance_id`. Agent Core-only registrations correctly show **0 applications**.
+4. Select **Approve**. This enables host telemetry only; Laravel application approvals remain independent.
+5. Agent Core receives the approval through its regular Control Poll and begins sending host telemetry automatically.
+6. Check the service with `sudo systemctl status nadi-agent` and logs with `sudo journalctl -u nadi-agent -f`.
+
+The Central page also provides **Suspend** and **Reactivate** controls for the Agent Core host telemetry scope.
+
 ### Laravel Agent is installed separately
 
 ```bash
