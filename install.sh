@@ -134,7 +134,7 @@ download_release()
     local downloaded_binary
 
     temporary_directory="$(mktemp -d)"
-    trap 'rm -rf "$temporary_directory"' RETURN
+    trap 'rm -rf -- "$temporary_directory"; trap - RETURN' RETURN
 
     asset="nadi-agent-linux-${ARCH}"
     downloaded_binary="${temporary_directory}/${asset}"
