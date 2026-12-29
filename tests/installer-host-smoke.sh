@@ -137,10 +137,9 @@ BINARY
 fi
 
 if [[ "${url}" == */SHA256SUMS ]]; then
-    binary_path="$(dirname "${output_path}")/$(basename "${url%/SHA256SUMS}")"
-    binary_path="$(dirname "${output_path}")/nadi-agent-linux-amd64"
+    binary_path="$(find "$(dirname "${output_path}")" -maxdepth 1 -type f -name 'nadi-agent-linux-*' -print -quit)"
 
-    if [[ ! -f "${binary_path}" ]]; then
+    if [[ -z "${binary_path}" || ! -f "${binary_path}" ]]; then
         printf 'Mock release binary is missing.\n' >&2
         exit 2
     fi
