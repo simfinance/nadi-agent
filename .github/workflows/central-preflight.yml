@@ -1,0 +1,27 @@
+name: Live Central read-only preflight
+
+on:
+    push:
+        branches:
+            - main
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: central-read-only-preflight
+    cancel-in-progress: false
+
+jobs:
+    preflight:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        env:
+            NADI_CENTRAL_URL: https://nadi.pesantrenalirsyad.org
+        steps:
+            - name: Checkout Agent source
+              uses: actions/checkout@v4
+
+            - name: Check live Central HTTPS and release manifest
+              run: bash tests/central-preflight.sh
