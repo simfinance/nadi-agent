@@ -743,3 +743,21 @@ Validasi CI, checksum, format binary, dan eksekusi AMD64 telah diperiksa. Hal-ha
 - Belum ada pendaftaran Agent Core percobaan pada Central produksi; tidak membuat record uji atau mengubah status server produksi tanpa persetujuan.
 - Tidak ada signing, bearer token, atau mekanisme keamanan tambahan yang ditambahkan.
 - Tidak ada tag atau GitHub Release yang diterbitkan.
+
+
+---
+
+## Koreksi append-only — validasi dokumentasi dan checkpoint terbaru
+
+**Waktu pencatatan:** 2026-12-29 (UTC+07:00)
+
+Setelah pembaruan README dan installation contract yang menjelaskan prosedur aktivasi Central serta sisa production gate, validasi ulang pada commit dokumentasi `6f85f319eba195f2560259bb0bf6f9dd7d1d6e75` memberikan hasil:
+
+1. Go validation [run #52444367678](https://github.com/simfinance/nadi-agent/actions/runs/52444367678): **success** untuk shell syntax, installer smoke, gofmt, unit tests, race tests, go vet, Linux AMD64 build, dan Linux ARM64 build.
+2. Ubuntu/systemd host lifecycle [run #52444367605](https://github.com/simfinance/nadi-agent/actions/runs/52444367605): **success** pada AMD64 dan ARM64.
+3. Release build validation [run #52444367569](https://github.com/simfinance/nadi-agent/actions/runs/52444367569): build dan artifact upload **success**; job publish **skipped** karena tidak ada tag release.
+4. Central checkpoint commit `59a18400968a5410232a7a9d04c576aaeaa77c45` juga memiliki CI **success** pada [run #52444244134](https://github.com/simfinance/nadi-central/actions/runs/52444244134).
+
+README dan installation contract kini secara eksplisit menyatakan bahwa pengujian Ubuntu/systemd disposable sudah lulus, tetapi command instalasi pelanggan belum production-ready sampai release kompatibel dipublikasikan dan live Central enrollment/approval/telemetry tervalidasi.
+
+Tidak ada perubahan pada protokol, tidak ada release tag, dan tidak ada GitHub Release yang diterbitkan.
