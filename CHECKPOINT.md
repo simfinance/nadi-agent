@@ -576,3 +576,50 @@ Go validation run [#52302173688](https://github.com/simfinance/nadi-agent/action
 - Commit koreksi: `a187dc487b4f2ecdae3e476d41b36e770e5c5a5f`.
 - Installer produksi tidak berubah.
 - CI koreksi harus lulus sebelum binary update/preserve-state smoke test dinyatakan valid.
+
+
+---
+
+## Entry 2026-12-29 — Binary update smoke test dan release build validation lulus
+
+**Status:** Automated validation pada commit checkpoint sebelumnya lulus. Perubahan ini masih belum membuktikan instalasi pada host Ubuntu/systemd nyata atau integrasi Central produksi.
+
+**Waktu pencatatan:** 2026-12-29 10:02 WIB (UTC+07:00)
+
+**Repository:** `simfinance/nadi-agent`  
+**Branch:** `main`
+
+### Verifikasi
+
+Commit yang diuji: `39295aae72f6d52421b795ca42d44566991b354a`.
+
+1. Go validation run [#52302301321](https://github.com/simfinance/nadi-agent/actions/runs/52302301321): **success**.
+   - Installer shell syntax: success.
+   - Installer smoke tests: success, termasuk update binary melalui implementasi downloader asli dan pemeriksaan preservasi konfigurasi/identity/spool.
+   - gofmt: success.
+   - Unit tests: success.
+   - Race tests: success.
+   - go vet: success.
+   - Linux AMD64 build: success.
+   - Linux ARM64 build: success.
+2. Release build validation run [#52302301074](https://github.com/simfinance/nadi-agent/actions/runs/52302301074): build **success**.
+   - Version validation, installer syntax, unit tests, race tests, go vet, AMD64/ARM64 build, dan upload validation artifacts: success.
+   - Job publish: **skipped** sesuai desain karena tidak dipicu oleh tag release.
+3. Koreksi sebelumnya pada test harness terbukti efektif: fungsi downloader asli disimpan sebelum mock urutan instalasi dipasang. Skenario update kini benar-benar memanggil downloader asli dengan mock transport/asset.
+
+### Commit terkait
+
+- Test binary update: `a55ddb6c24b6386aabf973f14c2cdc183ce427ba`.
+- Koreksi urutan penyimpanan downloader asli: `a187dc487b4f2ecdae3e476d41b36e770e5c5a5f`.
+- Checkpoint sebelum entry ini: `39295aae72f6d52421b795ca42d44566991b354a`.
+
+### Pekerjaan yang masih terbuka
+
+1. Menjalankan fresh install, repeat install, update, uninstall, dan preserve-state pada disposable Ubuntu/systemd AMD64 serta ARM64. GitHub runner smoke test bukan pengganti host nyata.
+2. Memvalidasi alur Central aktual: enrollment pending, admin approval, Control Poll, host telemetry diterima setelah approval, serta telemetry ditolak setelah suspend.
+3. Memeriksa hasil validasi artefak release dan mempertahankan pemisahan build non-publishing dengan publish khusus tag.
+4. Tidak membuat tag atau GitHub Release tanpa persetujuan eksplisit.
+
+### Batasan
+
+Belum ada release tag atau binary produksi yang diterbitkan. Agent Core belum boleh dinyatakan siap dipasang pada host pengguna sampai pengujian host nyata dan integrasi Central selesai.
