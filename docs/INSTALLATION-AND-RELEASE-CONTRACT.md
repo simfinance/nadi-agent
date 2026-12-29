@@ -15,7 +15,7 @@ The intended customer installation experience is one command:
 curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.sh | sudo bash
 ```
 
-**Availability notice:** this command is the approved target interface. It must not be advertised as executable until `install.sh`, the release workflow, and published GitHub Release assets are implemented and verified. Until then, use only a release-specific installation procedure explicitly published by the maintainers.
+**Availability notice:** this is the approved customer interface, but it must not be advertised as production-ready until a compatible GitHub Release with both architecture binaries and `SHA256SUMS` is published and the live Central enrollment/approval/telemetry path has been validated.
 
 NADI Laravel Agent remains a separate Laravel package:
 
@@ -28,7 +28,7 @@ The Laravel Agent installer installs/configures only the Laravel application pro
 
 ## Installer responsibilities
 
-When implemented, the Agent Core installer must:
+The Agent Core installer must:
 
 1. Detect and validate the supported Linux distribution, systemd availability, and CPU architecture before making changes.
 2. Select the matching Linux AMD64 or ARM64 artifact from a published GitHub Release.
@@ -69,17 +69,31 @@ curl -fsSL https://raw.githubusercontent.com/simfinance/nadi-agent/main/install.
 
 The systemd service runs `nadi-agent --enroll` as `ExecStartPre`. Registration is idempotent: an existing registered identity is retained, and an incomplete registration request is retried from its persisted request body when the service restarts. The service starts host monitoring only after Central approval.
 
+### Central approval and activation
+
+1. After installation, sign in to NADI Central as an administrator.
+2. Open **Management → Agent Core Approval** (`/management/agent-approvals`).
+3. Find the new server by hostname and `agent_instance_id`. An Agent Core-only registration correctly shows **0 applications**.
+4. Select **Approve** for that Agent Core instance. This approves host telemetry only; it does not approve any Laravel application.
+5. The running Agent Core polls Central automatically and begins host telemetry collection after the approved state is received.
+6. Verify the service with `sudo systemctl status nadi-agent` and inspect delivery/control logs with `sudo journalctl -u nadi-agent -f`.
+7. Use **Suspend** or **Reactivate** on the same Central page to stop or resume host telemetry. Laravel application approval remains a separate workflow.
+
 ## Current implementation status
 
 The Agent Core runtime has been aligned to the host-only producer contract. It registers Agent Core without a Laravel application manifest, gates host telemetry on Central's Agent Core approval state, and sends only host/server telemetry. The legacy privileged provisioning helper, Laravel Bridge handoff broker, Laravel application collector, and application spool have been removed from the Agent Core runtime source tree.
 
-The standalone `install.sh` and tagged-release workflow are now implemented in source. The workflow publishes these assets for a release tag `vX.Y.Z`:
+The standalone `install.sh` and tagged-release workflow are implemented in source. The workflow publishes these assets for a release tag `vX.Y.Z`:
 
 - `nadi-agent-linux-amd64`
 - `nadi-agent-linux-arm64`
 - `SHA256SUMS`
 
-No release has yet been produced by the new workflow. Older release assets belong to the retired provisioning architecture and are not compatible with this installer. The target customer command remains unavailable for production use until a new release passes CI, publishes the matching assets, and completes disposable-host installation and Central integration validation.
+Automated disposable-host lifecycle validation has passed on Ubuntu 24.04 with real systemd runners for both AMD64 and ARM64. The test covers fresh installation, service startup, binary update, configuration/identity/spool preservation, simulated enrollment outage and recovery, and uninstall preservation. This uses a test binary and simulated Central responses; it is not a live Central integration test.
+
+Central CI also verifies an Agent Core-only registration with no Laravel applications, pending-to-approved transition, acceptance of `server_metrics` and `nginx_metrics`, and rejection after suspension. The latest successful run is [Central CI #52443827493](https://github.com/simfinance/nadi-central/actions/runs/52443827493). This is Central application CI, not a production Central enrollment.
+
+No compatible GitHub Release has yet been published. Older release assets belong to the retired provisioning architecture and are not compatible with this installer. The customer command remains unavailable for production use until a compatible release is published and the live Central enrollment/approval/telemetry path is validated.
 
 ## Release and operational requirements
 
