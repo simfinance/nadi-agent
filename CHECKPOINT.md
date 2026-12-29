@@ -623,3 +623,50 @@ Commit yang diuji: `39295aae72f6d52421b795ca42d44566991b354a`.
 ### Batasan
 
 Belum ada release tag atau binary produksi yang diterbitkan. Agent Core belum boleh dinyatakan siap dipasang pada host pengguna sampai pengujian host nyata dan integrasi Central selesai.
+
+
+---
+
+## Entry 2026-12-29 — Checkpoint CI dan artefak AMD64/ARM64 diverifikasi
+
+**Status:** Checkpoint commit dan release build validation lulus. Tidak ada release tag atau publikasi GitHub Release.
+
+**Waktu pencatatan:** 2026-12-29 10:05 WIB (UTC+07:00)
+
+**Repository:** `simfinance/nadi-agent`  
+**Branch:** `main`
+
+### Hasil CI untuk checkpoint
+
+Checkpoint commit: `a09fb56d7e0ab9a5537c715f194c281080901591`.
+
+1. Go validation [run #52437867254](https://github.com/simfinance/nadi-agent/actions/runs/52437867254): **success**.
+   - Installer shell syntax dan installer smoke tests: success.
+   - gofmt, unit tests, race tests, go vet: success.
+   - Linux AMD64 dan ARM64 builds: success.
+2. Release build validation [run #52437867245](https://github.com/simfinance/nadi-agent/actions/runs/52437867245): build **success**.
+   - Version validation, installer shell syntax, unit tests, race tests, go vet, AMD64/ARM64 build, dan artifact upload: success.
+   - Job publish: **skipped** karena event adalah push ke `main`, bukan tag release.
+
+### Pemeriksaan artefak CI
+
+Artefak dari release validation run [#52302301074](https://github.com/simfinance/nadi-agent/actions/runs/52302301074), artifact `nadi-agent-0.0.0-ci.30-linux`, diunduh dan diperiksa langsung:
+
+- ZIP berisi `nadi-agent-linux-amd64`, `nadi-agent-linux-arm64`, dan `SHA256SUMS`.
+- `sha256sum --check SHA256SUMS`: kedua binary **OK**.
+- `file`: AMD64 terdeteksi ELF x86-64; ARM64 terdeteksi ELF ARM aarch64.
+- Binary AMD64 dapat dijalankan dan mengembalikan `NADI Agent 0.0.0-ci.30`.
+- Eksekusi binary ARM64 tidak dilakukan pada host x86-64; arsitektur ELF dan checksum telah diverifikasi.
+
+Artefak ini merupakan artefak validasi CI, bukan GitHub Release produksi.
+
+### Pekerjaan yang masih terbuka
+
+1. Pengujian host nyata pada disposable Ubuntu/systemd AMD64 dan ARM64: fresh install, repeat install, update, service lifecycle, uninstall, dan preservasi state.
+2. Pengujian integrasi dengan Central aktual: enrollment pending, approval admin, Control Poll, penerimaan host telemetry, dan penghentian telemetry setelah suspend.
+3. Publikasi release hanya setelah seluruh release gate di atas selesai dan ada persetujuan eksplisit.
+4. Pemeriksaan lintas repository tetap menunjukkan Central pada commit `793c2c7f9e77483635de38b84c9361253e0098f2` dengan CI success [#51228686104](https://github.com/simfinance/nadi-central/actions/runs/51228686104), serta Laravel Agent pada commit `92d9143508c1210544226c4326d8016998b79213` dengan CI success [#50805731121](https://github.com/simfinance/nadi-laravel-agent/actions/runs/50805731121).
+
+### Batasan
+
+Validasi CI, checksum, format binary, dan eksekusi AMD64 telah diperiksa. Hal-hal tersebut tidak membuktikan service systemd berjalan pada host Ubuntu nyata atau telemetry diterima Central aktual. Agent Core belum dinyatakan production-ready; tidak ada tag/release yang dibuat.
