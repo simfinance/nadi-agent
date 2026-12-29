@@ -37,7 +37,7 @@ The Agent continues Control Poll while applications are pending. This is control
 
 Approval is a manual Central administrative action on an application registration. Approving the first application also changes its parent Agent status to `approved`; additional applications remain independently pending until separately approved. Pending applications remain dormant. The Agent does not start operational collection merely because enrollment succeeded. It starts only after Control Poll reports approved/active state and monitoring enabled.
 
-Server-scoped telemetry is accepted only after at least one application owned by the Agent is approved and active. Application-scoped telemetry must reference an application owned by the Agent and that exact application must be approved and active.
+Server-scoped telemetry is accepted when the Agent Core installation state is `installed` and the parent Agent status is `approved`; no Laravel application needs to be enrolled or approved for this host-only scope. Application-scoped telemetry is independently accepted only when it references an application owned by the Agent and that exact application is approved, active, and not suspended. Agent Core approval does not approve any Laravel application.
 
 ## Telemetry ingestion
 
