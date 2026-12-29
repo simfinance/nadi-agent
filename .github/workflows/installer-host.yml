@@ -1,0 +1,34 @@
+name: Installer Ubuntu systemd host validation
+
+on:
+    push:
+        branches:
+            - main
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: installer-host-validation-${{ github.ref }}
+    cancel-in-progress: false
+
+jobs:
+    host-lifecycle:
+        name: Ubuntu systemd (${{ matrix.architecture }})
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - architecture: amd64
+                      runner: ubuntu-24.04
+                    - architecture: arm64
+                      runner: ubuntu-24.04-arm
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 15
+        steps:
+            - name: Checkout Agent source
+              uses: actions/checkout@v4
+
+            - name: Run installer against disposable systemd host
+              run: sudo bash tests/installer-host-smoke.sh
