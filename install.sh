@@ -13,8 +13,6 @@ STATE_ROOT="/var/lib/nadi"
 SERVICE_FILE="/etc/systemd/system/nadi-agent.service"
 SERVICE_NAME="nadi-agent"
 
-
-
 configure_release_url()
 {
     if [[ -z "${NADI_AGENT_VERSION}" ]]; then
@@ -22,7 +20,7 @@ configure_release_url()
         return
     fi
 
-    if [[ ! "${NADI_AGENT_VERSION}" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+    if [[ ! "${NADI_AGENT_VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
         fail "Invalid NADI_AGENT_VERSION. Use a version such as v1.2.3 or v1.2.3-rc.1."
     fi
 
