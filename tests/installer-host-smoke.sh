@@ -6,11 +6,11 @@ REPOSITORY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 INSTALLER_PATH="${REPOSITORY_ROOT}/install.sh"
 TEST_ROOT="$(mktemp -d)"
 MOCK_BIN="${TEST_ROOT}/mock-bin"
-FAILURE_MARKER="${STATE_ROOT}/state/central-unavailable"
 INSTALL_ROOT="/opt/nadi"
 BINARY_PATH="${INSTALL_ROOT}/bin/nadi-agent"
 CONFIG_FILE="/etc/nadi/agent.env"
 STATE_ROOT="/var/lib/nadi"
+FAILURE_MARKER="${STATE_ROOT}/state/central-unavailable"
 SERVICE_FILE="/etc/systemd/system/nadi-agent.service"
 
 fail()
